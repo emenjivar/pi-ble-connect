@@ -52,6 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.emenjivar.simplebleclient.R
+import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ui.components.PrimaryButton
 import com.emenjivar.simplebleclient.ui.theme.SimpleBLEClientTheme
 import com.emenjivar.simplebleclient.ui.detail.StateResult
@@ -63,7 +64,7 @@ import kotlin.math.absoluteValue
 @Composable
 @Stable
 fun WifiBottomSheet(
-    wifiScanResult: StateResult<List<WifiNetwork>>,
+    wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
     onDismissRequest: () -> Unit
@@ -94,16 +95,15 @@ fun WifiBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Stable
 fun WifiBottomSheetLayout(
-    wifiScanResult: StateResult<List<WifiNetwork>>,
+    wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
     onDismissRequest: () -> Unit
 ) {
     val pagerState = rememberPagerState { 2 }
-    var selectedWifi by remember { mutableStateOf<WifiNetwork?>(null) }
+    var selectedWifi by remember { mutableStateOf<NetworkModel?>(null) }
     val coroutineScope = rememberCoroutineScope()
 
     HorizontalPager(
@@ -152,9 +152,9 @@ fun WifiBottomSheetLayout(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectWifiLayout(
-    wifiScanResult: StateResult<List<WifiNetwork>>,
+    wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
-    onNetworkClick: (WifiNetwork) -> Unit,
+    onNetworkClick: (NetworkModel) -> Unit,
     onCloseClick: () -> Unit
 ) {
     Card(
@@ -336,7 +336,7 @@ private fun EnterWifiPasswordLayout(
 
 @Composable
 private fun WifiNetworkItem(
-    wifiNetwork: WifiNetwork,
+    wifiNetwork: NetworkModel,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -352,15 +352,15 @@ private fun WifiNetworkItem(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val signalStrength = wifiNetwork.rssi.absoluteValue
+            val signalStrength = wifiNetwork.signal
             Icon(
                 painter = painterResource(
                     when {
-                        signalStrength <= 60 -> R.drawable.ic_wifi_signal_5
-                        signalStrength <= 70 -> R.drawable.ic_wifi_signal_4
-                        signalStrength <= 80 -> R.drawable.ic_wifi_signal_3
-                        signalStrength <= 90 -> R.drawable.ic_wifi_signal_2
-                        signalStrength <= 100 -> R.drawable.ic_wifi_signal_1
+                        signalStrength > 70 -> R.drawable.ic_wifi_signal_5
+                        signalStrength > 60 -> R.drawable.ic_wifi_signal_4
+                        signalStrength > 50 -> R.drawable.ic_wifi_signal_3
+                        signalStrength > 40 -> R.drawable.ic_wifi_signal_2
+                        signalStrength > 30 -> R.drawable.ic_wifi_signal_1
                         else -> R.drawable.ic_wifi_signal_0
                     }
                 ),
@@ -436,10 +436,10 @@ private fun WifiBottomSheetPreview() {
         WifiBottomSheetLayout(
             wifiScanResult = StateResult.Success(
                 data = listOf(
-                    WifiNetwork(ssid = "Charlie network", rssi = -70),
-                    WifiNetwork(ssid = "Office wifi", rssi = -60),
-                    WifiNetwork(ssid = "Second floor", rssi = -50),
-                    WifiNetwork(ssid = "Coffee shop free", rssi = -10),
+                    NetworkModel(ssid = "Charlie network", signal = 100, security = "WPA2"),
+                    NetworkModel(ssid = "Office wifi", signal = 80, security = "WPA2"),
+                    NetworkModel(ssid = "Second floor", signal = 60, security = "WPA2"),
+                    NetworkModel(ssid = "Coffee shop free", signal = 40, security = "WPA1"),
                 )
             ),
             onDismissRequest = {}

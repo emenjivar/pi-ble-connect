@@ -2,6 +2,7 @@ package com.emenjivar.simplebleclient.ui.detail
 
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
+import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 
 data class DetailUiState(
     val macAddress: String = "N/A",
@@ -10,5 +11,5 @@ data class DetailUiState(
     val ipAddress: String = "N/A",
     val ledState: LEDCommand = LEDCommand.OFF,
     val connectionState: BleConnectionState = BleConnectionState.Disconnected,
-    val wifiScanResult: StateResult<List<WifiNetwork>> = StateResult.Loading,
+    val wifiScanResult: StateResult<List<NetworkModel>> = StateResult.Loading,
 )

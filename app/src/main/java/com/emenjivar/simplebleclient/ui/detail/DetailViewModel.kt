@@ -93,16 +93,10 @@ class DetailViewModel @AssistedInject constructor(
                 val networkList = chunkJsonReader.read<List<NetworkModel>>(
                     readCommand = ReadNetworkList,
                     resetCommand = ResetNetworkListOffset
-                )
+                ).sortedByDescending { it.signal }
 
-                val mappedNetworks = networkList.map { network ->
-                    WifiNetwork(
-                        ssid = network.ssid,
-                        rssi = network.signal
-                    )
-                }.sortedByDescending { it.rssi }
-
-                _uiState.update { it.copy(wifiScanResult = StateResult.Success(mappedNetworks)) }
+                Log.wtf("DetailViewModel", "network list: $networkList")
+                _uiState.update { it.copy(wifiScanResult = StateResult.Success(networkList)) }
             }.onFailure { error ->
                 Log.wtf("DetailViewModel", "error fetching network list: ${error.message}")
             }
