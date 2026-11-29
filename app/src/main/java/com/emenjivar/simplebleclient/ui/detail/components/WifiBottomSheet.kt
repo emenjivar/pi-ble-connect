@@ -367,11 +367,17 @@ private fun WifiNetworkItem(
                 contentDescription = null
             )
 
-            Text(
-                modifier = Modifier.weight(1f),
-                text = wifiNetwork.ssid,
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = wifiNetwork.ssid,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = wifiNetwork.security,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
 
             IconButton(onClick = onClick) {
                 Icon(
