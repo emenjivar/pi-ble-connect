@@ -1,6 +1,7 @@
 package com.emenjivar.simplebleclient.ble.commands
 
 import com.emenjivar.simplebleclient.ble.commands.json.JSONChunk
+import com.emenjivar.simplebleclient.ble.commands.json.ResetChunkParams
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -17,6 +18,7 @@ val testCharacteristicUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba64
 val dataEmissionUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df32")
 val verifyIntegrityUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df33")
 val writeJSONTestUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df34")
+val readNetworkListUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df35")
 
 // Used for listening notification changes
 val clientCharacteristicConfigUUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
@@ -113,6 +115,19 @@ sealed class BleCommand<T> {
                 totalSize = buffer.getShort().toInt() and 0xFFFF,
                 content = bytes.copyOfRange(fromIndex = 4, toIndex = bytes.size).toList()
             )
+        }
+    }
+
+    abstract class ResetJSONOffset(
+        service: UUID,
+        characteristic: UUID
+    ): Write<ResetChunkParams>(service, characteristic) {
+        override fun encode(value: ResetChunkParams): ByteArray {
+            return ByteBuffer.allocate(8)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(value.chunkSize)
+                .putInt(value.offset)
+                .array()
         }
     }
 

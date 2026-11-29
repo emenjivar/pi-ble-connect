@@ -16,3 +16,12 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Local Raspberry Pi config (address), see scripts/pi.env.example
+scripts/pi.env
+
+# Python bytecode cache
+__pycache__/
+
+# Android Studio: selected run device (changes per machine)
+/.idea/deploymentTargetSelector.xml
