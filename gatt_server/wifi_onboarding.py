@@ -7,7 +7,7 @@ logger = colorlog.getLogger("gatt_server")
 
 def get_networks():
     try:
-        result = subprocess.check_output(['nmcli', '-t', '-f', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list'])
+        result = subprocess.check_output(['sudo', '-n', 'nmcli', '-t', '-f', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list', '--rescan', 'yes'])
     except (subprocess.CalledProcessError, FileNotFoundError):
         # nmcli failed or isn't installed
         return []
