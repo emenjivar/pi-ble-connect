@@ -1,0 +1,70 @@
+import subprocess
+import colorlog
+import json
+import struct
+
+logger = colorlog.getLogger("gatt_server")
+
+def get_networks():
+    try:
+        result = subprocess.check_output(['nmcli', '-t', '-f', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list'])
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        # nmcli failed or isn't installed
+        return []
+
+    text = result.decode('utf-8')
+
+    networks = []
+    for line in text.splitlines():
+        ssid, signal, security = line.split(":")
+        networks.append({
+            "ssid": ssid,
+            "signal": int(signal),
+            "security": security
+        })
+
+    return networks
+
+chunk_offset = 0
+chunk_size = 0
+networks_bytes = b""
+
+def write_wifi_list_json_chunk_reset(value, options):
+    global chunk_size, chunk_offset
+    byte_val = bytes(value)
+
+    if len(byte_val) != 8:
+        error = f"Expected 8 bytes (chunk size + offset), got {len(byte_val)}"
+        logger.error(error)
+        raise ValueError(error)
+
+    chunk_size, chunk_offset = struct.unpack('<II', byte_val)
+    logger.info(f"wifi list JSON chunk reset: chunk_size={chunk_size}, offset={chunk_offset}")
+
+def read_wifi_list_json_chunk():
+    """Returns the list of WIFI networks on chunks"""
+    global chunk_offset
+    global chunk_size # is this necessary here?
+    global networks_bytes
+
+    if chunk_size <= 0:
+        error_message = "Chuck size not set, write chunk size/offset before reading"
+        logger.error(error_message)
+        raise ValueError(error_message)
+
+    # Network list is cached on the first request
+    if chunk_offset == 0:
+        networks_bytes = json.dumps(get_networks()).encode('utf-8') # Converts the JSON to an array of bytes
+
+    total_size = len(networks_bytes)
+    offset = chunk_offset
+
+    # Get a chunk from the array of bytes that contains the network JSON
+    chunk = networks_bytes[offset:offset + chunk_size]
+    header = struct.pack('<HH', offset, total_size)
+    response = header + chunk
+
+    chunk_offset += len(chunk)
+    logger.debug(f"JSON chunk: offset={offset}, total={total_size}, content_len={len(chunk)}")
+
+    return list(response)
