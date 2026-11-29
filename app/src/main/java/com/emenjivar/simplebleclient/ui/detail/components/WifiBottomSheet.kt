@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -197,7 +198,11 @@ private fun SelectWifiLayout(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        LazyColumn(modifier = Modifier.padding(horizontal = 20.dp)) {
+        LazyColumn(
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .navigationBarsPadding()
+        ) {
             when (wifiScanResult) {
                 StateResult.Loading -> {
                     item {
@@ -205,7 +210,9 @@ private fun SelectWifiLayout(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(vertical = 20.dp)
+                            )
                         }
                     }
                 }
@@ -221,14 +228,14 @@ private fun SelectWifiLayout(
                             }
                         )
                     }
-
-                    item {
-                        // Extra space for scrolling
-                        Spacer(modifier = Modifier.height(20.dp))
-                    }
                 }
 
                 StateResult.Idle -> {}
+            }
+
+            item {
+                // Extra space for scrolling
+                Spacer(modifier = Modifier.height(20.dp))
             }
         }
 
