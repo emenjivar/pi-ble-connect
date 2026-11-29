@@ -18,8 +18,12 @@ import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
 import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
+import com.emenjivar.simplebleclient.ble.commands.json.NetworkListModel
+import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ble.commands.json.ReadDataEmission
+import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
 import com.emenjivar.simplebleclient.ble.commands.json.ResetDataEmission
+import com.emenjivar.simplebleclient.ble.commands.json.ResetNetworkListOffset
 import com.emenjivar.simplebleclient.ble.commands.json.WriteJSONTest
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonReader
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
@@ -92,54 +96,64 @@ class DetailViewModel @AssistedInject constructor(
 //                    Log.wtf("DetailViewModel", "MTU write failed for ${maxMtuPayload.length} bytes: ${e.message}")
 //                }
 
-                // DEBUG ONLY: verifies the JSON-chunk protocol against gatt_server.py. Discard once confirmed.
                 try {
-                    val wifiScan = chunkJsonReader.read<DebugWifiScanResponse>(
-                        readCommand = ReadDataEmission,
-                        resetCommand = ResetDataEmission
+                    val networkList = chunkJsonReader.read<List<NetworkModel>>(
+                        readCommand = ReadNetworkList,
+                        resetCommand = ResetNetworkListOffset
                     )
-                    Log.wtf("DetailViewModel", "JSON chunk fetch succeeded: $wifiScan")
+                    Log.wtf("DetailViewModel", "network list JSON chunk success: $networkList")
                 } catch (e: Exception) {
-                    Log.wtf("DetailViewModel", "JSON chunk fetch failed: ${e.message}")
+                    Log.wtf("DetailViewModel", "network list JSON chunk failed: ${e.message}")
                 }
+
+                // DEBUG ONLY: verifies the JSON-chunk protocol against gatt_server.py. Discard once confirmed.
+//                try {
+//                    val wifiScan = chunkJsonReader.read<DebugWifiScanResponse>(
+//                        readCommand = ReadDataEmission,
+//                        resetCommand = ResetDataEmission
+//                    )
+//                    Log.wtf("DetailViewModel", "JSON chunk fetch succeeded: $wifiScan")
+//                } catch (e: Exception) {
+//                    Log.wtf("DetailViewModel", "JSON chunk fetch failed: ${e.message}")
+//                }
 
                 // DEBUG ONLY: Verify JSON-chunk writing against gatt_server.py
-                try {
-                    @Serializable
-                    data class Security(
-                        val protocol: String,
-                        val strength: Int
-                    )
-
-                    @Serializable
-                    data class NetworkTest(
-                        val name: String,
-                        val rssi: Int,
-                        val password: String,
-                        val security: Security,
-                        val knownClients: List<String>
-                    )
-
-                    val networkToSend = NetworkTest(
-                        name = "Charlie network",
-                        rssi = 25,
-                        password = "1234567890!!*&^%$#@",
-                        security = Security(
-                            protocol = "WPA3",
-                            strength = 7
-                        ),
-                        knownClients = listOf("pixel-2", "macbook-pro", "raspberry-pi")
-                    )
-
-                    Log.wtf("DetailViewModel", "Sending JSON $networkToSend")
-                    chunkJsonWriter.write(
-                        command = WriteJSONTest,
-                        value = networkToSend
-                    )
-                    Log.wtf("DetailViewModel", "JSON written <3")
-                } catch (e: Exception) {
-                    Log.wtf("DetailViewModel", "JSON chunk writing failed: ${e.message}")
-                }
+//                try {
+//                    @Serializable
+//                    data class Security(
+//                        val protocol: String,
+//                        val strength: Int
+//                    )
+//
+//                    @Serializable
+//                    data class NetworkTest(
+//                        val name: String,
+//                        val rssi: Int,
+//                        val password: String,
+//                        val security: Security,
+//                        val knownClients: List<String>
+//                    )
+//
+//                    val networkToSend = NetworkTest(
+//                        name = "Charlie network",
+//                        rssi = 25,
+//                        password = "1234567890!!*&^%$#@",
+//                        security = Security(
+//                            protocol = "WPA3",
+//                            strength = 7
+//                        ),
+//                        knownClients = listOf("pixel-2", "macbook-pro", "raspberry-pi")
+//                    )
+//
+//                    Log.wtf("DetailViewModel", "Sending JSON $networkToSend")
+//                    chunkJsonWriter.write(
+//                        command = WriteJSONTest,
+//                        value = networkToSend
+//                    )
+//                    Log.wtf("DetailViewModel", "JSON written <3")
+//                } catch (e: Exception) {
+//                    Log.wtf("DetailViewModel", "JSON chunk writing failed: ${e.message}")
+//                }
             }
         }.launchIn(viewModelScope)
     }

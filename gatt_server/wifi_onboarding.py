@@ -54,7 +54,9 @@ def read_wifi_list_json_chunk():
 
     # Network list is cached on the first request
     if chunk_offset == 0:
-        networks_bytes = json.dumps(get_networks()).encode('utf-8') # Converts the JSON to an array of bytes
+        networks_json = json.dumps(get_networks())
+        networks_bytes = networks_json.encode('utf-8') # Converts the JSON to an array of bytes
+        logger.debug(f"Network list json: {networks_json}")
 
     total_size = len(networks_bytes)
     offset = chunk_offset

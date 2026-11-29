@@ -22,3 +22,6 @@ scripts/pi.env
 
 # Python bytecode cache
 __pycache__/
+
+# Android Studio: selected run device (changes per machine)
+/.idea/deploymentTargetSelector.xml
