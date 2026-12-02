@@ -449,10 +449,10 @@ private fun WifiBottomSheetPreview() {
         WifiBottomSheetLayout(
             wifiScanResult = StateResult.Success(
                 data = listOf(
-                    NetworkModel(ssid = "Charlie network", signal = 100, security = "WPA2"),
-                    NetworkModel(ssid = "Office wifi", signal = 80, security = "WPA2"),
-                    NetworkModel(ssid = "Second floor", signal = 60, security = "WPA2"),
-                    NetworkModel(ssid = "Coffee shop free", signal = 40, security = "WPA1"),
+                    NetworkModel(ssid = "Charlie network", bssid="aa:bb:cc:dd:ee", signal = 100, security = "WPA2"),
+                    NetworkModel(ssid = "Office wifi", bssid="aa:bb:cc:dd:ee", signal = 80, security = "WPA2"),
+                    NetworkModel(ssid = "Second floor", bssid="aa:bb:cc:dd:ee", signal = 60, security = "WPA2"),
+                    NetworkModel(ssid = "Coffee shop free", bssid="aa:bb:cc:dd:ee", signal = 40, security = "WPA1"),
                 )
             ),
             onDismissRequest = {}

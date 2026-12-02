@@ -18,6 +18,7 @@ object ResetNetworkListOffset : BleCommand.ResetJSONOffset(
 @Serializable
 data class NetworkModel(
     val ssid: String,
+    val bssid: String,
     val signal: Int,
     val security: String
 )
