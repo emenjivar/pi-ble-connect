@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -58,9 +59,7 @@ import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ui.components.PrimaryButton
 import com.emenjivar.simplebleclient.ui.theme.SimpleBLEClientTheme
 import com.emenjivar.simplebleclient.ui.detail.StateResult
-import com.emenjivar.simplebleclient.ui.detail.WifiNetwork
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -310,6 +309,10 @@ private fun EnterWifiPasswordLayout(
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 10.dp),
                 state = passwordState,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 textObfuscationMode = if (showPassword) {
                     TextObfuscationMode.Visible
                 } else {
@@ -393,8 +396,8 @@ private fun WifiNetworkItem(
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = wifiNetwork.security,
-                    style = MaterialTheme.typography.bodySmall
+                    text = "${wifiNetwork.security} - ${wifiNetwork.band}",
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
 
@@ -463,10 +466,11 @@ private fun WifiBottomSheetPreview() {
         WifiBottomSheetLayout(
             wifiScanResult = StateResult.Success(
                 data = listOf(
-                    NetworkModel(ssid = "Charlie network", bssid="aa:bb:cc:dd:ee", signal = 100, security = "WPA2"),
-                    NetworkModel(ssid = "Office wifi", bssid="aa:bb:cc:dd:ee", signal = 80, security = "WPA2"),
-                    NetworkModel(ssid = "Second floor", bssid="aa:bb:cc:dd:ee", signal = 60, security = "WPA2"),
-                    NetworkModel(ssid = "Coffee shop free", bssid="aa:bb:cc:dd:ee", signal = 40, security = "WPA1"),
+                    NetworkModel(
+                        ssid = "Charlie network", bssid="aa:bb:cc:dd:ee", signal = 100, security = "WPA2", channel = 10),
+                    NetworkModel(ssid = "Office wifi", bssid="aa:bb:cc:dd:ee", signal = 80, security = "WPA2", channel = 10),
+                    NetworkModel(ssid = "Second floor", bssid="aa:bb:cc:dd:ee", signal = 60, security = "WPA2", channel = 10),
+                    NetworkModel(ssid = "Coffee shop free", bssid="aa:bb:cc:dd:ee", signal = 40, security = "WPA1", channel = 10),
                 )
             ),
             onConnectWifi = { _, _, _ -> },

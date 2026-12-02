@@ -15,10 +15,19 @@ object ResetNetworkListOffset : BleCommand.ResetJSONOffset(
     characteristic = readNetworkListUUID
 )
 
+/**
+ * @param channel WI-FI channel used on this network, 1-14 is **2.4 GHz** and 32 or above is **5 GHz**
+ */
 @Serializable
 data class NetworkModel(
     val ssid: String,
     val bssid: String,
     val signal: Int,
-    val security: String
-)
+    val security: String,
+    val channel: Int
+) {
+    val band = when (channel) {
+        in 1..14 -> "2.4GHz"
+        else -> "5GHz"
+    }
+}
