@@ -14,6 +14,8 @@ import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
 import com.emenjivar.simplebleclient.ble.commands.json.ResetNetworkListOffset
+import com.emenjivar.simplebleclient.ble.commands.json.WifiCredentialsModel
+import com.emenjivar.simplebleclient.ble.commands.json.WriteWifiCredentials
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonReader
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
@@ -100,6 +102,24 @@ class DetailViewModel @AssistedInject constructor(
             }.onFailure { error ->
                 Log.wtf("DetailViewModel", "error fetching network list: ${error.message}")
             }
+        }
+    }
+
+    fun onConnectToWifi(ssid: String, bssid: String, password: String) {
+        viewModelScope.launch {
+            val credentials = WifiCredentialsModel(
+                ssid = ssid,
+                bssid = bssid,
+                password = password
+            )
+
+            runCatching {
+                chunkJsonWriter.write(WriteWifiCredentials, credentials)
+                Log.wtf("DetailViewModel", "everything seems fine, should check network state here")
+            }.onFailure { error ->
+                Log.wtf("DetailViewModel", "error writing network credentials: ${error.message}")
+            }
+
         }
     }
 

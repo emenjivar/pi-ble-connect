@@ -72,3 +72,28 @@ def read_wifi_list_json_chunk():
     logger.debug(f"JSON chunk: offset={offset}, total={total_size}, content_len={len(chunk)}")
 
     return list(response)
+
+wifi_credentials_write_buffer = bytearray()
+def write_wifi_credentials(value, options):
+    # Receives A JSON chunk
+    # The assembled structure is {"ssid" : "NetworkName", "bssid" : "AA:BB:CC:11:22:33", "password": "123456"}
+    global wifi_credentials_write_buffer
+    byte_val = bytes(value)
+
+    if len(byte_val) < 4:
+        error_message = f"Expected 4 bytes (chunk size + offset), got {len(byte_val)}"
+        logger.error(error_message)
+        raise ValueError(error_message)
+
+    offset, json_total_size = struct.unpack('<HH', byte_val[:4])
+    content = byte_val[4:]
+
+    if offset == 0:
+        wifi_credentials_write_buffer = bytearray() # resets buffer
+
+    wifi_credentials_write_buffer.extend(content)
+    logger.info(f"JSON chunk: offset={offset}, total={json_total_size}, content={content}")
+
+    if offset + len(content) == json_total_size:
+        json_str = wifi_credentials_write_buffer.decode('utf-8')
+        logger.info(f"JSON complete: {json_str}")

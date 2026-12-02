@@ -76,7 +76,8 @@ fun DetailScreen(
         uiState = uiState,
         onUpdateLedState = viewModel::updateLedState,
         onConnectDevice = viewModel::connect,
-        onConnectToWifi = viewModel::scanWifiNetworks,
+        onScanWifiNetworks = viewModel::scanWifiNetworks,
+        onConnectToWifi = viewModel::onConnectToWifi,
         onDisconnectDevice = viewModel::disconnect,
         onNavigateBack = onNavigateBack
     )
@@ -88,7 +89,8 @@ fun DetailScreen(
     uiState: DetailUiState,
     onUpdateLedState: (LEDCommand) -> Unit,
     onConnectDevice: () -> Unit,
-    onConnectToWifi: () -> Unit,
+    onScanWifiNetworks: () -> Unit,
+    onConnectToWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDisconnectDevice: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
@@ -154,7 +156,7 @@ fun DetailScreen(
                                 onClick = {
                                     when {
                                         permissionState.allPermissionsGranted -> {
-                                            onConnectToWifi()
+                                            onScanWifiNetworks()
                                             showBottomSheet = true
                                         }
 
@@ -254,6 +256,7 @@ fun DetailScreen(
                 modifier = Modifier.statusBarsPadding(),
                 sheetState = sheetState,
                 wifiScanResult = uiState.wifiScanResult,
+                onConnectWifi = onConnectToWifi,
                 onDismissRequest = {
                     coroutineScope.launch {
                         sheetState.hide()
@@ -273,7 +276,8 @@ private fun DetailScreenPreview() {
             uiState = DetailUiState(),
             onUpdateLedState = {},
             onConnectDevice = {},
-            onConnectToWifi = {},
+            onScanWifiNetworks = {},
+            onConnectToWifi = { _, _, _ -> },
             onDisconnectDevice = {},
             onNavigateBack = {}
         )

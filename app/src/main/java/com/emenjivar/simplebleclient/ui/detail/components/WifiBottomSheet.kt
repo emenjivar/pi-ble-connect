@@ -1,5 +1,6 @@
 package com.emenjivar.simplebleclient.ui.detail.components
 
+import android.util.Log
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -68,6 +69,7 @@ fun WifiBottomSheet(
     wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
+    onConnectWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
     val blockDismiss = remember {
@@ -91,6 +93,7 @@ fun WifiBottomSheet(
                 .fillMaxWidth()
                 .nestedScroll(blockDismiss),
             wifiScanResult = wifiScanResult,
+            onConnectWifi = onConnectWifi,
             onDismissRequest = onDismissRequest
         )
     }
@@ -101,6 +104,7 @@ fun WifiBottomSheet(
 fun WifiBottomSheetLayout(
     wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
+    onConnectWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
     val pagerState = rememberPagerState { 2 }
@@ -143,7 +147,14 @@ fun WifiBottomSheetLayout(
                             selectedWifi = null
                         }
                     },
-                    onConnectClick = {}
+                    onConnectClick = { password ->
+                        val _selectedWifi = selectedWifi // Just a local copy to enable smart-cast
+                        if (_selectedWifi != null) {
+                            onConnectWifi(_selectedWifi.ssid, _selectedWifi.bssid, password)
+                        } else {
+                            Log.wtf("WifiBottomSheet", "the selected wifi is empty, this shouldn't happen")
+                        }
+                    }
                 )
             }
         }
@@ -247,7 +258,7 @@ private fun SelectWifiLayout(
 private fun EnterWifiPasswordLayout(
     ssid: String,
     modifier: Modifier = Modifier,
-    onConnectClick: () -> Unit,
+    onConnectClick: (password: String) -> Unit,
     onBackClick: () -> Unit
 ) {
     var showPassword by remember { mutableStateOf(false) }
@@ -335,7 +346,9 @@ private fun EnterWifiPasswordLayout(
                 modifier = Modifier.fillMaxWidth(),
                 text = "Connect",
                 icon = R.drawable.ic_wifi,
-                onClick = onConnectClick
+                onClick = {
+                    onConnectClick(passwordState.text.toString())
+                }
             )
         }
     }
@@ -437,6 +450,7 @@ private fun WifiBottomSheetLoadingPreview() {
     SimpleBLEClientTheme {
         WifiBottomSheetLayout(
             wifiScanResult = StateResult.Loading,
+            onConnectWifi = { _, _, _ -> },
             onDismissRequest = {}
         )
     }
@@ -455,6 +469,7 @@ private fun WifiBottomSheetPreview() {
                     NetworkModel(ssid = "Coffee shop free", bssid="aa:bb:cc:dd:ee", signal = 40, security = "WPA1"),
                 )
             ),
+            onConnectWifi = { _, _, _ -> },
             onDismissRequest = {}
         )
     }

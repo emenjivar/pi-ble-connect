@@ -6,7 +6,7 @@ import logging
 import struct
 import subprocess
 from UUIDS import *
-from wifi_onboarding import write_wifi_list_json_chunk_reset, read_wifi_list_json_chunk
+from wifi_onboarding import write_wifi_list_json_chunk_reset, read_wifi_list_json_chunk, write_wifi_credentials
 
 logger = colorlog.getLogger("gatt_server")
 handler = colorlog.StreamHandler()
@@ -267,6 +267,16 @@ def main():
         flags = ['read', 'write'],
         read_callback = read_wifi_list_json_chunk,
         write_callback = write_wifi_list_json_chunk_reset
+    )
+
+    app.add_characteristic(
+        srv_id = 2,
+        chr_id = 4,
+        uuid = WRITE_WIFI_CREDENTIALS,
+        value = [],
+        notifying = False,
+        flags = ['write'],
+        write_callback = write_wifi_credentials
     )
 
     char_obj = app.characteristics[0]
