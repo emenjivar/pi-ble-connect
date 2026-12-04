@@ -11,8 +11,11 @@ import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
 import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
+import com.emenjivar.simplebleclient.ble.commands.json.ConnectionStateModel
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
+import com.emenjivar.simplebleclient.ble.commands.json.ReadConnectionState
 import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
+import com.emenjivar.simplebleclient.ble.commands.json.ResetConnectionState
 import com.emenjivar.simplebleclient.ble.commands.json.ResetNetworkListOffset
 import com.emenjivar.simplebleclient.ble.commands.json.WifiCredentialsModel
 import com.emenjivar.simplebleclient.ble.commands.json.WriteWifiCredentials
@@ -120,6 +123,12 @@ class DetailViewModel @AssistedInject constructor(
                 Log.wtf("DetailViewModel", "error writing network credentials: ${error.message}")
             }
 
+            val connectionState = chunkJsonReader.read<ConnectionStateModel>(
+                readCommand = ReadConnectionState,
+                resetCommand = ResetConnectionState
+            )
+
+            Log.wtf("DetailViewModel", "connectionState: $connectionState")
         }
     }
 

@@ -98,3 +98,62 @@ def write_wifi_credentials(value, options):
     if offset + len(content) == json_total_size:
         json_str = wifi_credentials_write_buffer.decode('utf-8')
         logger.info(f"JSON complete: {json_str}")
+
+connection_state_chunk_size = 0
+connection_state_chunk_offset = 0
+connection_state_bytes = b""
+def get_connection_state():
+    try:
+        result = subprocess.check_output(['nmcli', '-g', 'GENERAL.STATE', 'device', 'show', 'wlan0'])
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        error_message = "nmcli failed or isn't installed"
+        logger.error(error_message)
+        raise ValueError(error_message)
+
+    connection_state = {
+        "ssid" : "PLACEHOLDER",
+        "state" : result.decode('utf-8').strip()
+    }
+    logger.info(f"current state: {connection_state}")
+
+
+    return connection_state
+
+def write_connection_state_offset_reset(value, options):
+    global connection_state_chunk_size
+    global connection_state_chunk_offset
+    byte_val = bytes(value)
+
+    if len(byte_val) != 8:
+        error = f"Expected 8 bytes (chunk size + offset), got {len(byte_val)}"
+        logger.error(error)
+        raise ValueError(error)
+
+    connection_state_chunk_size, connection_state_chunk_offset = struct.unpack('<II', byte_val)
+    logger.info(f"connection state JSON chunk reset: chunk_size={connection_state_chunk_size}, offset={connection_state_chunk_offset}")
+
+def read_connection_state():
+    """Return the state of the connection on chunks"""
+    global connection_state_chunk_size
+    global connection_state_chunk_offset
+    global connection_state_bytes
+
+    if connection_state_chunk_size <= 0:
+        error_message = "Chunk size not set, write chunk size/offset before reading"
+        logger.error(error_message)
+        raise ValueError(error_message)
+
+    # Connection state is executed and cached on the first request
+    if connection_state_chunk_offset == 0:
+        connection_state_json = json.dumps(get_connection_state())
+        connection_state_bytes = connection_state_json.encode('utf-8') # Converts the JSON to an array of bytes
+        logger.debug(f"Connection state json: {connection_state_json}")
+
+    total_size = len(connection_state_bytes)
+    chunk = connection_state_bytes[connection_state_chunk_offset:connection_state_chunk_offset + connection_state_chunk_size]
+    header = struct.pack('<HH', connection_state_chunk_offset, total_size)
+    response = header + chunk
+
+    connection_state_chunk_offset += len(chunk)
+    logger.debug(f"JSON chunk: offset={connection_state_chunk_offset}, total={total_size}, content_len={len(chunk)}")
+    return list(response)

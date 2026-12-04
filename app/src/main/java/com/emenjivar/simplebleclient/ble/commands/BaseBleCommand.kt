@@ -20,6 +20,7 @@ val verifyIntegrityUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf
 val writeJSONTestUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df34")
 val readNetworkListUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df35")
 val writeWifiCredentialsUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df36")
+val readNetworkStateUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df37")
 
 // Used for listening notification changes
 val clientCharacteristicConfigUUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
