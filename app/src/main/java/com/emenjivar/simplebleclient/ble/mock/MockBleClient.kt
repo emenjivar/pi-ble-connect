@@ -59,7 +59,6 @@ class MockBleClient(
 
     /**
      * Returns the device the mock is currently connected to.
-     *
      * @throws Exception if there is no active connection
      */
     private fun getConnectedPeripheral(): BluetoothDeviceModel {
@@ -69,6 +68,31 @@ class MockBleClient(
         } else {
             throw Exception("Not connected")
         }
+    }
+
+    /**
+     * Returns a chunk of the network list available for the connected device
+     */
+    private fun getNetworkListChunk(): ByteArray {
+        check(chunkSize > 0) { "Chunk size not set, write reset before reading" }
+
+        // Let's return the chunks based on the object
+        val peripheral = mockBleDataSource.getDeviceDataByMacAddress(
+            macAddress = getConnectedPeripheral().macAddress
+        ) ?: throw Exception("No peripheral data available")
+
+        val networkListBytes = Json.encodeToString(peripheral.networks).toByteArray(Charsets.UTF_8)
+        val end = minOf(chunkOffset + chunkSize, networkListBytes.size)
+        val content = networkListBytes.copyOfRange(chunkOffset, end)
+        val header = ByteBuffer
+            .allocate(4)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .putShort(chunkOffset.toShort())
+            .putShort(networkListBytes.size.toShort())
+            .array()
+
+        chunkOffset += content.size
+        return header + content
     }
 
     override fun startScan() {
@@ -142,31 +166,17 @@ class MockBleClient(
     }
 
     override suspend fun <T> read(command: BleCommand.Read<T>): T {
-        val bytes = if (command == ReadNetworkList) {
-            delay(200.milliseconds) // Artificial delay
-            check(chunkSize > 0) { "Chunk size not set, write reset before reading" }
-
-            // Let's return the chunks based on the object
-            val peripheral = mockBleDataSource.getDeviceDataByMacAddress(
-                macAddress = getConnectedPeripheral().macAddress
-            ) ?: throw Exception("No mock value for $command")
-            val networkListBytes = Json.encodeToString(peripheral.networks).toByteArray(Charsets.UTF_8)
-            val end = minOf(chunkOffset + chunkSize, networkListBytes.size)
-            val content = networkListBytes.copyOfRange(chunkOffset, end)
-            val header = ByteBuffer
-                .allocate(4)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putShort(chunkOffset.toShort())
-                .putShort(networkListBytes.size.toShort())
-                .array()
-
-            chunkOffset += content.size
-            header + content
-        } else {
-            mockBleDataSource.readMockValue(
-                macAddress = getConnectedPeripheral().macAddress,
-                command = command
-            ) ?: throw Exception("No mock value for $command")
+        val bytes = when {
+            command == ReadNetworkList -> {
+                delay(200.milliseconds) // Artificial delay
+                getNetworkListChunk()
+            }
+            else -> {
+                mockBleDataSource.readMockValue(
+                    macAddress = getConnectedPeripheral().macAddress,
+                    command = command
+                ) ?: throw Exception("No mock value for $command")
+            }
         }
         return command.decode(bytes)
     }
