@@ -3,9 +3,15 @@ package com.emenjivar.simplebleclient.ble.mock
 import com.emenjivar.simplebleclient.ble.BleNotifications
 import com.emenjivar.simplebleclient.ble.BleClient
 import com.emenjivar.simplebleclient.ble.commands.BleCommand
+import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
+import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
+import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
+import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.getIPCharacteristicUUID
 import com.emenjivar.simplebleclient.ble.commands.getSSIDCharacteristicUUID
+import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
+import com.emenjivar.simplebleclient.ble.commands.json.ResetChunkParams
 import com.emenjivar.simplebleclient.ble.commands.ledCharacteristicUUID
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.model.BluetoothDeviceModel
@@ -19,6 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -42,6 +52,24 @@ class MockBleClient(
         _scannedDevices.asStateFlow()
 
     private var ledState = LEDCommand.OFF
+
+    // Mock chunk logic used in gatt_server
+    private var chunkOffset = 0
+    private var chunkSize = 0
+
+    /**
+     * Returns the device the mock is currently connected to.
+     *
+     * @throws Exception if there is no active connection
+     */
+    private fun getConnectedPeripheral(): BluetoothDeviceModel {
+        val state = _connectionState.value
+        return if (state is BleConnectionState.Connected) {
+            state.device
+        } else {
+            throw Exception("Not connected")
+        }
+    }
 
     override fun startScan() {
         scope.launch {
@@ -94,7 +122,9 @@ class MockBleClient(
     }
 
     override suspend fun getMTU(): Int {
-        TODO("Not yet implemented")
+        return mockBleDataSource.getDeviceDataByMacAddress(
+            macAddress = getConnectedPeripheral().macAddress
+        )?.mtuSize ?: throw Exception("No MTU size")
     }
 
     override suspend fun getUsableBytes(): Int {
@@ -105,13 +135,43 @@ class MockBleClient(
         command: BleCommand.Write<T>,
         value: T
     ) {
-        TODO("Not yet implemented")
+        if (command is BleCommand.ResetJSONOffset && value is ResetChunkParams) {
+            chunkOffset = value.offset
+            chunkSize = value.chunkSize
+        }
     }
 
     override suspend fun <T> read(command: BleCommand.Read<T>): T {
-        TODO("Not yet implemented")
+        val bytes = if (command == ReadNetworkList) {
+            delay(200.milliseconds) // Artificial delay
+            check(chunkSize > 0) { "Chunk size not set, write reset before reading" }
+
+            // Let's return the chunks based on the object
+            val peripheral = mockBleDataSource.getDeviceDataByMacAddress(
+                macAddress = getConnectedPeripheral().macAddress
+            ) ?: throw Exception("No mock value for $command")
+            val networkListBytes = Json.encodeToString(peripheral.networks).toByteArray(Charsets.UTF_8)
+            val end = minOf(chunkOffset + chunkSize, networkListBytes.size)
+            val content = networkListBytes.copyOfRange(chunkOffset, end)
+            val header = ByteBuffer
+                .allocate(4)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .putShort(chunkOffset.toShort())
+                .putShort(networkListBytes.size.toShort())
+                .array()
+
+            chunkOffset += content.size
+            header + content
+        } else {
+            mockBleDataSource.readMockValue(
+                macAddress = getConnectedPeripheral().macAddress,
+                command = command
+            ) ?: throw Exception("No mock value for $command")
+        }
+        return command.decode(bytes)
     }
 
+    @Deprecated("readCharacteristic is not used anymore")
     private fun fakeValueFor(characteristic: UUID): ByteArray? {
         val connectedDevice = connectionState.value as? BleConnectionState.Connected ?: return null
         val device = mockBleDataSource.getDeviceDataByMacAddress(
