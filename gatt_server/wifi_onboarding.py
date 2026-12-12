@@ -75,10 +75,18 @@ def read_wifi_list_json_chunk():
     return list(response)
 
 def connect_to_wifi(ssid, bssid, password):
-    command = ['nmcli', '-w', '30', 'device', 'wifi', 'connect', ssid, 'password', password]
+    # Remove any old profile with the same name, otherwise `add` creates a duplicate
+    subprocess.run(['nmcli', 'connection', 'delete', ssid], capture_output=True)
+
+    add = ['nmcli', 'connection', 'add', 'type', 'wifi', 'ifname', 'wlan0', 'con-name', ssid, 'ssid', ssid]
+
     if bssid:
-        command += ['bssid', bssid]
-    subprocess.check_output(command)
+        add += ['wifi.bssid', bssid]
+    if password:
+        add += ['wifi-sec.key-mgmt', 'wpa-psk', 'wifi-sec.psk', password]
+
+    subprocess.run(add, capture_output=True, text=True, check=True)
+    subprocess.run(['nmcli', '-w', '20', 'connection', 'up', ssid], capture_output=True, text=True, check=True)
 
 wifi_credentials_write_buffer = bytearray()
 def write_wifi_credentials(value, options):
