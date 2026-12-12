@@ -28,12 +28,14 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -43,6 +45,7 @@ class DetailViewModel @AssistedInject constructor(
     private val bleClient: BleClient,
     private val chunkJsonWriter: ChunkJsonWriter,
     private val chunkJsonReader: ChunkJsonReader,
+    private val connectToWifiUseCase: ConnectToWifiUseCase,
     @Assisted private val route: DetailRoute,
 ) : ViewModel() {
 
@@ -57,6 +60,9 @@ class DetailViewModel @AssistedInject constructor(
 
     // Assuming a connected device
     val connectionState = bleClient.connectionState
+
+    // Coroutine jobs
+    private var connectToWifiJob: Job? = null
 
     init {
         connect(route.device)
@@ -110,82 +116,41 @@ class DetailViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Sends the connection credentials to raspberry and observe the network state
+     */
     fun onConnectToWifi(ssid: String, bssid: String, password: String) {
-        // TODO: Set loading state here
-        _uiState.update {
-            it.copy(wifiConnectionState = StateResult.Loading)
-        }
-
-        viewModelScope.launch {
-            val credentials = WifiCredentialsModel(
-                ssid = ssid,
-                bssid = bssid,
-                password = password
-            )
-
-            runCatching {
-                chunkJsonWriter.write(WriteWifiCredentials, credentials)
-                Log.wtf("DetailViewModel", "everything seems fine, should check network state here")
-            }.onFailure { error ->
-                Log.wtf("DetailViewModel", "error writing network credentials: ${error.message}")
-                _uiState.update {
-                    it.copy(
-                        wifiConnectionState = StateResult.Error(
-                            message = "Failed to sent wifi credentials"
+        connectToWifiJob?.cancel()
+        connectToWifiJob = connectToWifiUseCase.execute(
+            ssid = ssid,
+            bssid = bssid,
+            password = password
+        ).onEach { state ->
+            when (state) {
+                ConnectToWifiUseCase.State.Connecting -> {
+                    _uiState.update {
+                        it.copy(wifiConnectionState = StateResult.Loading)
+                    }
+                }
+                ConnectToWifiUseCase.State.Connected -> {
+                    _uiState.update {
+                        it.copy(
+                            wifiConnectionState = StateResult.Success("Wifi connection succeed")
                         )
-                    )
-                }
-                return@launch
-            }
-
-            repeat(30) {
-                val connectionState = chunkJsonReader.read<ConnectionStateModel>(
-                    readCommand = ReadConnectionState,
-                    resetCommand = ResetConnectionState
-                )
-
-                when {
-                    ssid == connectionState.ssid && connectionState.state == "connected" -> {
-                        _uiState.update {
-                            it.copy(
-                                wifiConnectionState = StateResult.Success("Wifi connection succeed")
-                            )
-                        }
-                        // Connection already established, stop the loop
-                        return@launch
-                    }
-
-                    ssid != connectionState.ssid && connectionState.state == "connected" -> {
-                        // Connected to a network different that the selected one
-                        // Just report the error but keep the thread
-                        _uiState.update {
-                            it.copy(
-                                wifiConnectionState = StateResult.Error("The connection as establish using a wrong network, still trying...")
-                            )
-                        }
-                    }
-                    connectionState.state == "connecting" -> {
-                        _uiState.update {
-                            it.copy(
-                                wifiConnectionState = StateResult.Loading
-                            )
-                        }
-                    }
-                    connectionState.state == "failed" -> {
-                        _uiState.update {
-                            it.copy(
-                                wifiConnectionState = StateResult.Error(
-                                    message = connectionState.errorMessage ?: "Unknown error"
-                                )
-                            )
-                        }
-                        // Do i need a loading + error message error?
                     }
                 }
-
-                delay(1000.milliseconds)
+                is ConnectToWifiUseCase.State.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            wifiConnectionState = StateResult.Error(
+                                message = state.errorMessage,
+                                recoverable = state.recoverable
+                            )
+                        )
+                    }
+                }
             }
-        }
+        }.launchIn(viewModelScope)
     }
 
 

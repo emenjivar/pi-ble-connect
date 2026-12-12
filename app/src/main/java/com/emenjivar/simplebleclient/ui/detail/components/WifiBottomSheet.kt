@@ -270,6 +270,8 @@ private fun EnterWifiPasswordLayout(
 ) {
     var showPassword by remember { mutableStateOf(false) }
     val passwordState = remember { TextFieldState("") }
+    // Recoverable errors are still trying to re-execute a process
+    val isConnecting = wifiConnectionState == StateResult.Loading || (wifiConnectionState is StateResult.Error && wifiConnectionState.recoverable)
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
@@ -367,8 +369,8 @@ private fun EnterWifiPasswordLayout(
 
             PrimaryButton(
                 modifier = Modifier.fillMaxWidth(),
-                text = if (wifiConnectionState == StateResult.Loading) "Connecting" else "Connect",
-                enabled = wifiConnectionState != StateResult.Loading,
+                text = if (isConnecting) "Connecting" else "Connect",
+                enabled = !isConnecting,
                 icon = R.drawable.ic_wifi,
                 onClick = {
                     onConnectClick(passwordState.text.toString())
