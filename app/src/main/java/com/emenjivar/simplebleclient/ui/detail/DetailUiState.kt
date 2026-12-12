@@ -12,4 +12,5 @@ data class DetailUiState(
     val ledState: LEDCommand = LEDCommand.OFF,
     val connectionState: BleConnectionState = BleConnectionState.Disconnected,
     val wifiScanResult: StateResult<List<NetworkModel>> = StateResult.Loading,
+    val wifiConnectionState: StateResult<String> = StateResult.Idle
 )

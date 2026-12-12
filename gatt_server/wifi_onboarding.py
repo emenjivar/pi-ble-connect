@@ -74,6 +74,12 @@ def read_wifi_list_json_chunk():
 
     return list(response)
 
+def connect_to_wifi(ssid, bssid, password):
+    command = ['nmcli', '-w', '30', 'device', 'wifi', 'connect', ssid, 'password', password]
+    if bssid:
+        command += ['bssid', bssid]
+    subprocess.check_output(command)
+
 wifi_credentials_write_buffer = bytearray()
 def write_wifi_credentials(value, options):
     # Receives A JSON chunk
@@ -98,6 +104,8 @@ def write_wifi_credentials(value, options):
     if offset + len(content) == json_total_size:
         json_str = wifi_credentials_write_buffer.decode('utf-8')
         logger.info(f"JSON complete: {json_str}")
+        credentials = json.loads(json_str)
+        connect_to_wifi(credentials["ssid"], credentials["bssid"], credentials["password"])
 
 connection_state_chunk_size = 0
 connection_state_chunk_offset = 0

@@ -18,5 +18,6 @@ object ResetConnectionState : BleCommand.ResetJSONOffset(
 @Serializable
 data class ConnectionStateModel(
     val ssid: String,
-    val state: String
+    val state: String,
+    val errorMessage: String? = null
 )

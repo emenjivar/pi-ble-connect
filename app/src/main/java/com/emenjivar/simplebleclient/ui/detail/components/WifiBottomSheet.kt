@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -67,6 +68,7 @@ import kotlinx.coroutines.launch
 fun WifiBottomSheet(
     wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
+    wifiConnectionState: StateResult<String> = StateResult.Idle,
     sheetState: SheetState = rememberModalBottomSheetState(),
     onConnectWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDismissRequest: () -> Unit
@@ -92,6 +94,7 @@ fun WifiBottomSheet(
                 .fillMaxWidth()
                 .nestedScroll(blockDismiss),
             wifiScanResult = wifiScanResult,
+            wifiConnectionState = wifiConnectionState,
             onConnectWifi = onConnectWifi,
             onDismissRequest = onDismissRequest
         )
@@ -103,6 +106,7 @@ fun WifiBottomSheet(
 fun WifiBottomSheetLayout(
     wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
+    wifiConnectionState: StateResult<String> = StateResult.Idle,
     onConnectWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
@@ -140,6 +144,7 @@ fun WifiBottomSheetLayout(
             1 -> {
                 EnterWifiPasswordLayout(
                     ssid = selectedWifi?.ssid.orEmpty(),
+                    wifiConnectionState = wifiConnectionState,
                     onBackClick = {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(0)
@@ -241,6 +246,8 @@ private fun SelectWifiLayout(
                 }
 
                 StateResult.Idle -> {}
+
+                else -> {}
             }
 
             item {
@@ -257,6 +264,7 @@ private fun SelectWifiLayout(
 private fun EnterWifiPasswordLayout(
     ssid: String,
     modifier: Modifier = Modifier,
+    wifiConnectionState: StateResult<String> = StateResult.Idle,
     onConnectClick: (password: String) -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -295,6 +303,18 @@ private fun EnterWifiPasswordLayout(
                 modifier = Modifier.fillMaxWidth(),
                 ssid = ssid
             )
+
+            if (wifiConnectionState is StateResult.Error) {
+                Text(
+                    text = wifiConnectionState.message,
+                    color = Color.Red
+                )
+            } else if (wifiConnectionState is StateResult.Success) {
+                Text(
+                    text = "Connection setup successfully",
+                    color = Color.Green
+                )
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -347,7 +367,8 @@ private fun EnterWifiPasswordLayout(
 
             PrimaryButton(
                 modifier = Modifier.fillMaxWidth(),
-                text = "Connect",
+                text = if (wifiConnectionState == StateResult.Loading) "Connecting" else "Connect",
+                enabled = wifiConnectionState != StateResult.Loading,
                 icon = R.drawable.ic_wifi,
                 onClick = {
                     onConnectClick(passwordState.text.toString())

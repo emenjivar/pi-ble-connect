@@ -256,6 +256,7 @@ fun DetailScreen(
                 modifier = Modifier.statusBarsPadding(),
                 sheetState = sheetState,
                 wifiScanResult = uiState.wifiScanResult,
+                wifiConnectionState = uiState.wifiConnectionState,
                 onConnectWifi = onConnectToWifi,
                 onDismissRequest = {
                     coroutineScope.launch {
