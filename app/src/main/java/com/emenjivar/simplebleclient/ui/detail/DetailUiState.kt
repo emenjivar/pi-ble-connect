@@ -3,6 +3,7 @@ package com.emenjivar.simplebleclient.ui.detail
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
+import com.emenjivar.simplebleclient.ui.StateResult
 
 data class DetailUiState(
     val macAddress: String = "N/A",

@@ -59,7 +59,7 @@ import com.emenjivar.simplebleclient.R
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ui.components.PrimaryButton
 import com.emenjivar.simplebleclient.ui.theme.SimpleBLEClientTheme
-import com.emenjivar.simplebleclient.ui.detail.StateResult
+import com.emenjivar.simplebleclient.ui.StateResult
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
