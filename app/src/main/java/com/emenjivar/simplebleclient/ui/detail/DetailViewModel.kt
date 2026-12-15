@@ -11,14 +11,9 @@ import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
 import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
-import com.emenjivar.simplebleclient.ble.commands.json.ConnectionStateModel
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
-import com.emenjivar.simplebleclient.ble.commands.json.ReadConnectionState
 import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
-import com.emenjivar.simplebleclient.ble.commands.json.ResetConnectionState
 import com.emenjivar.simplebleclient.ble.commands.json.ResetNetworkListOffset
-import com.emenjivar.simplebleclient.ble.commands.json.WifiCredentialsModel
-import com.emenjivar.simplebleclient.ble.commands.json.WriteWifiCredentials
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonReader
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
@@ -29,16 +24,15 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
@@ -57,6 +51,8 @@ class DetailViewModel @AssistedInject constructor(
         )
     )
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
+    private val _events = Channel<DetailEvents>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
 
     // Assuming a connected device
     val connectionState = bleClient.connectionState
@@ -132,13 +128,12 @@ class DetailViewModel @AssistedInject constructor(
                         it.copy(wifiConnectionState = StateResult.Loading)
                     }
                 }
+
                 ConnectToWifiUseCase.State.Connected -> {
-                    _uiState.update {
-                        it.copy(
-                            wifiConnectionState = StateResult.Success("Wifi connection succeed")
-                        )
-                    }
+                    _events.send(DetailEvents.WifiConnected)
+                    _uiState.update { it.copy(wifiConnectionState = StateResult.Idle) }
                 }
+
                 is ConnectToWifiUseCase.State.Error -> {
                     _uiState.update {
                         it.copy(
