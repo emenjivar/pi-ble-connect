@@ -1,5 +1,6 @@
 package com.emenjivar.simplebleclient.ui.detail.components
 
+import android.util.Log
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -44,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -56,10 +59,8 @@ import com.emenjivar.simplebleclient.R
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ui.components.PrimaryButton
 import com.emenjivar.simplebleclient.ui.theme.SimpleBLEClientTheme
-import com.emenjivar.simplebleclient.ui.detail.StateResult
-import com.emenjivar.simplebleclient.ui.detail.WifiNetwork
+import com.emenjivar.simplebleclient.ui.StateResult
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +68,9 @@ import kotlin.math.absoluteValue
 fun WifiBottomSheet(
     wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
+    wifiConnectionState: StateResult<String> = StateResult.Idle,
     sheetState: SheetState = rememberModalBottomSheetState(),
+    onConnectWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
     val blockDismiss = remember {
@@ -91,6 +94,8 @@ fun WifiBottomSheet(
                 .fillMaxWidth()
                 .nestedScroll(blockDismiss),
             wifiScanResult = wifiScanResult,
+            wifiConnectionState = wifiConnectionState,
+            onConnectWifi = onConnectWifi,
             onDismissRequest = onDismissRequest
         )
     }
@@ -101,6 +106,8 @@ fun WifiBottomSheet(
 fun WifiBottomSheetLayout(
     wifiScanResult: StateResult<List<NetworkModel>>,
     modifier: Modifier = Modifier,
+    wifiConnectionState: StateResult<String> = StateResult.Idle,
+    onConnectWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
     val pagerState = rememberPagerState { 2 }
@@ -137,13 +144,21 @@ fun WifiBottomSheetLayout(
             1 -> {
                 EnterWifiPasswordLayout(
                     ssid = selectedWifi?.ssid.orEmpty(),
+                    wifiConnectionState = wifiConnectionState,
                     onBackClick = {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(0)
                             selectedWifi = null
                         }
                     },
-                    onConnectClick = {}
+                    onConnectClick = { password ->
+                        val _selectedWifi = selectedWifi // Just a local copy to enable smart-cast
+                        if (_selectedWifi != null) {
+                            onConnectWifi(_selectedWifi.ssid, _selectedWifi.bssid, password)
+                        } else {
+                            Log.wtf("WifiBottomSheet", "the selected wifi is empty, this shouldn't happen")
+                        }
+                    }
                 )
             }
         }
@@ -231,6 +246,8 @@ private fun SelectWifiLayout(
                 }
 
                 StateResult.Idle -> {}
+
+                else -> {}
             }
 
             item {
@@ -247,11 +264,14 @@ private fun SelectWifiLayout(
 private fun EnterWifiPasswordLayout(
     ssid: String,
     modifier: Modifier = Modifier,
-    onConnectClick: () -> Unit,
+    wifiConnectionState: StateResult<String> = StateResult.Idle,
+    onConnectClick: (password: String) -> Unit,
     onBackClick: () -> Unit
 ) {
     var showPassword by remember { mutableStateOf(false) }
     val passwordState = remember { TextFieldState("") }
+    // Recoverable errors are still trying to re-execute a process
+    val isConnecting = wifiConnectionState == StateResult.Loading || (wifiConnectionState is StateResult.Error && wifiConnectionState.recoverable)
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
@@ -286,6 +306,18 @@ private fun EnterWifiPasswordLayout(
                 ssid = ssid
             )
 
+            if (wifiConnectionState is StateResult.Error) {
+                Text(
+                    text = wifiConnectionState.message,
+                    color = Color.Red
+                )
+            } else if (wifiConnectionState is StateResult.Success) {
+                Text(
+                    text = "Connection setup successfully",
+                    color = Color.Green
+                )
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
@@ -299,6 +331,10 @@ private fun EnterWifiPasswordLayout(
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 10.dp),
                 state = passwordState,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 textObfuscationMode = if (showPassword) {
                     TextObfuscationMode.Visible
                 } else {
@@ -333,9 +369,12 @@ private fun EnterWifiPasswordLayout(
 
             PrimaryButton(
                 modifier = Modifier.fillMaxWidth(),
-                text = "Connect",
+                text = if (isConnecting) "Connecting" else "Connect",
+                enabled = !isConnecting,
                 icon = R.drawable.ic_wifi,
-                onClick = onConnectClick
+                onClick = {
+                    onConnectClick(passwordState.text.toString())
+                }
             )
         }
     }
@@ -380,8 +419,8 @@ private fun WifiNetworkItem(
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = wifiNetwork.security,
-                    style = MaterialTheme.typography.bodySmall
+                    text = "${wifiNetwork.security} - ${wifiNetwork.band}",
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
 
@@ -437,6 +476,7 @@ private fun WifiBottomSheetLoadingPreview() {
     SimpleBLEClientTheme {
         WifiBottomSheetLayout(
             wifiScanResult = StateResult.Loading,
+            onConnectWifi = { _, _, _ -> },
             onDismissRequest = {}
         )
     }
@@ -449,12 +489,14 @@ private fun WifiBottomSheetPreview() {
         WifiBottomSheetLayout(
             wifiScanResult = StateResult.Success(
                 data = listOf(
-                    NetworkModel(ssid = "Charlie network", signal = 100, security = "WPA2"),
-                    NetworkModel(ssid = "Office wifi", signal = 80, security = "WPA2"),
-                    NetworkModel(ssid = "Second floor", signal = 60, security = "WPA2"),
-                    NetworkModel(ssid = "Coffee shop free", signal = 40, security = "WPA1"),
+                    NetworkModel(
+                        ssid = "Charlie network", bssid="aa:bb:cc:dd:ee", signal = 100, security = "WPA2", channel = 10),
+                    NetworkModel(ssid = "Office wifi", bssid="aa:bb:cc:dd:ee", signal = 80, security = "WPA2", channel = 10),
+                    NetworkModel(ssid = "Second floor", bssid="aa:bb:cc:dd:ee", signal = 60, security = "WPA2", channel = 10),
+                    NetworkModel(ssid = "Coffee shop free", bssid="aa:bb:cc:dd:ee", signal = 40, security = "WPA1", channel = 10),
                 )
             ),
+            onConnectWifi = { _, _, _ -> },
             onDismissRequest = {}
         )
     }
