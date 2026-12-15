@@ -3,6 +3,7 @@ import colorlog
 import json
 import struct
 import re
+import threading
 
 logger = colorlog.getLogger("gatt_server")
 
@@ -27,6 +28,16 @@ def get_networks():
         })
 
     return networks
+
+def get_active_ssid():
+    result = subprocess.check_output(['nmcli', '-t', '-f', 'ACTIVE,SSID', 'dev', 'wifi', 'list', '--rescan', 'no']).decode('utf-8')
+
+    for line in result.splitlines():
+        active, ssid = line.split(':', 1) # split only on the first colon
+        if active == 'yes':
+            return ssid.replace('\\:', ':')
+
+    return "" # not connected to anything
 
 chunk_offset = 0
 chunk_size = 0
@@ -74,6 +85,17 @@ def read_wifi_list_json_chunk():
 
     return list(response)
 
+# Shared between the BLe main thread and the worker thread
+connection_attempt = { "state": "idle", "error": None }
+
+def connect_worker(ssid, bssid, password):
+    try:
+        connect_to_wifi(ssid, bssid, password)
+        connection_attempt["state"] = "connected"
+    except subprocess.CalledProcessError as e:
+        connection_attempt["state"] = "failed"
+        connection_attempt["error"] = (e.stderr or "").strip() or "Unknown error"
+
 def connect_to_wifi(ssid, bssid, password):
     # Remove any old profile with the same name, otherwise `add` creates a duplicate
     subprocess.run(['nmcli', 'connection', 'delete', ssid], capture_output=True)
@@ -113,22 +135,23 @@ def write_wifi_credentials(value, options):
         json_str = wifi_credentials_write_buffer.decode('utf-8')
         logger.info(f"JSON complete: {json_str}")
         credentials = json.loads(json_str)
-        connect_to_wifi(credentials["ssid"], credentials["bssid"], credentials["password"])
+        connection_attempt["state"] = "connecting"
+        connection_attempt["error"] = None
+        threading.Thread(
+            target=connect_worker,
+            args=(credentials["ssid"], credentials["bssid"], credentials["password"]),
+            daemon=True
+        ).start()
+        # connect_to_wifi(credentials["ssid"], credentials["bssid"], credentials["password"])
 
 connection_state_chunk_size = 0
 connection_state_chunk_offset = 0
 connection_state_bytes = b""
 def get_connection_state():
-    try:
-        result = subprocess.check_output(['nmcli', '-g', 'GENERAL.STATE', 'device', 'show', 'wlan0'])
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        error_message = "nmcli failed or isn't installed"
-        logger.error(error_message)
-        raise ValueError(error_message)
-
     connection_state = {
-        "ssid" : "PLACEHOLDER",
-        "state" : result.decode('utf-8').strip()
+        "ssid" : get_active_ssid(),
+        "state" : connection_attempt["state"],
+        "errorMessage": connection_attempt["error"]
     }
     logger.info(f"current state: {connection_state}")
 
