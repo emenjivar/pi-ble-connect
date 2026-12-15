@@ -66,22 +66,32 @@ class DetailViewModel @AssistedInject constructor(
         // Read characteristics when connection is ready
         connectionState.onEach { state ->
             if (state is BleConnectionState.Connected && state.ready) {
-                val ipAddress = bleClient.read(GetIPAddress)
-                val ssid = bleClient.read(GetSSID)
                 val ledState = bleClient.read(ReadLedStatus)
                 _uiState.update {
                     it.copy(
-                        ipAddress = ipAddress,
-                        ssid = ssid,
                         connectionState = state,
                         ledState = ledState
                     )
                 }
 
+                updateNetworkData()
+
                 val originalTestValue = bleClient.read(ReadTest)
                 Log.wtf("DetailViewModel", "original: $originalTestValue")
             }
         }.launchIn(viewModelScope)
+    }
+
+    private suspend fun updateNetworkData() {
+        val ipAddress = bleClient.read(GetIPAddress)
+        val ssid = bleClient.read(GetSSID)
+
+        _uiState.update {
+            it.copy(
+                ipAddress = ipAddress,
+                ssid = ssid,
+            )
+        }
     }
 
     fun updateLedState(state: LEDCommand) {
@@ -132,6 +142,7 @@ class DetailViewModel @AssistedInject constructor(
                 ConnectToWifiUseCase.State.Connected -> {
                     _events.send(DetailEvents.WifiConnected)
                     _uiState.update { it.copy(wifiConnectionState = StateResult.Idle) }
+                    updateNetworkData()
                 }
 
                 is ConnectToWifiUseCase.State.Error -> {
