@@ -18,24 +18,28 @@ import com.emenjivar.simplebleclient.ble.json.ChunkJsonReader
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.model.BluetoothDeviceModel
+import com.emenjivar.simplebleclient.ui.StateResult
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
     private val bleClient: BleClient,
     private val chunkJsonWriter: ChunkJsonWriter,
     private val chunkJsonReader: ChunkJsonReader,
+    private val connectToWifiUseCase: ConnectToWifiUseCase,
     @Assisted private val route: DetailRoute,
 ) : ViewModel() {
 
@@ -47,9 +51,14 @@ class DetailViewModel @AssistedInject constructor(
         )
     )
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
+    private val _events = Channel<DetailEvents>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
 
     // Assuming a connected device
     val connectionState = bleClient.connectionState
+
+    // Coroutine jobs
+    private var connectToWifiJob: Job? = null
 
     init {
         connect(route.device)
@@ -57,22 +66,32 @@ class DetailViewModel @AssistedInject constructor(
         // Read characteristics when connection is ready
         connectionState.onEach { state ->
             if (state is BleConnectionState.Connected && state.ready) {
-                val ipAddress = bleClient.read(GetIPAddress)
-                val ssid = bleClient.read(GetSSID)
                 val ledState = bleClient.read(ReadLedStatus)
                 _uiState.update {
                     it.copy(
-                        ipAddress = ipAddress,
-                        ssid = ssid,
                         connectionState = state,
                         ledState = ledState
                     )
                 }
 
+                updateNetworkData()
+
                 val originalTestValue = bleClient.read(ReadTest)
                 Log.wtf("DetailViewModel", "original: $originalTestValue")
             }
         }.launchIn(viewModelScope)
+    }
+
+    private suspend fun updateNetworkData() {
+        val ipAddress = bleClient.read(GetIPAddress)
+        val ssid = bleClient.read(GetSSID)
+
+        _uiState.update {
+            it.copy(
+                ipAddress = ipAddress,
+                ssid = ssid,
+            )
+        }
     }
 
     fun updateLedState(state: LEDCommand) {
@@ -103,6 +122,44 @@ class DetailViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Sends the connection credentials to raspberry and observe the network state
+     */
+    fun onConnectToWifi(ssid: String, bssid: String, password: String) {
+        connectToWifiJob?.cancel()
+        connectToWifiJob = connectToWifiUseCase.execute(
+            ssid = ssid,
+            bssid = bssid,
+            password = password
+        ).onEach { state ->
+            when (state) {
+                ConnectToWifiUseCase.State.Connecting -> {
+                    _uiState.update {
+                        it.copy(wifiConnectionState = StateResult.Loading)
+                    }
+                }
+
+                ConnectToWifiUseCase.State.Connected -> {
+                    _events.send(DetailEvents.WifiConnected)
+                    _uiState.update { it.copy(wifiConnectionState = StateResult.Idle) }
+                    updateNetworkData()
+                }
+
+                is ConnectToWifiUseCase.State.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            wifiConnectionState = StateResult.Error(
+                                message = state.errorMessage,
+                                recoverable = state.recoverable
+                            )
+                        )
+                    }
+                }
+            }
+        }.launchIn(viewModelScope)
+    }
+
+
     override fun onCleared() {
         disconnect()
     }
@@ -112,3 +169,8 @@ class DetailViewModel @AssistedInject constructor(
         fun create(route: DetailRoute): DetailViewModel
     }
 }
+
+data class DebugLog(
+    val message: String,
+    val timestamp: Long = System.currentTimeMillis()
+)

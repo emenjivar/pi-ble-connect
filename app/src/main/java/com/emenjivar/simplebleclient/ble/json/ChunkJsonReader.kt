@@ -1,5 +1,6 @@
 package com.emenjivar.simplebleclient.ble.json
 
+import android.util.Log
 import com.emenjivar.simplebleclient.ble.BleClient
 import com.emenjivar.simplebleclient.ble.commands.BleCommand
 import com.emenjivar.simplebleclient.ble.commands.json.ResetChunkParams
@@ -48,9 +49,13 @@ class ChunkJsonReader(
             // This value should be the same for all the requests
             totalSize = newResponse.totalSize
             receivedBytes.addAll(newResponse.content)
+
+            Log.wtf("ChunkJsonReader", "received chunk: $newResponse")
+            Log.wtf("ChunkJsonReader", "received chunk in UTF: ${String(newResponse.content.toByteArray(), Charsets.UTF_8)}")
         }
 
         val json = String(receivedBytes.toByteArray(), Charsets.UTF_8)
+        Log.wtf("ChuckJsonReader", "read JSON: $json")
         val payload = Json.decodeFromString<T>(json)
         return payload
     }

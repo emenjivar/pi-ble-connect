@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,12 +26,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,10 +41,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.emenjivar.simplebleclient.R
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
@@ -63,6 +70,7 @@ private val permissions = listOf(
     Manifest.permission.ACCESS_WIFI_STATE
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(
     route: DetailRoute,
@@ -72,11 +80,32 @@ fun DetailScreen(
     onNavigateBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val wifiConnectionSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(Unit) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.events.collect { event ->
+                when (event) {
+                    DetailEvents.WifiConnected -> {
+                        keyboardController?.hide()
+                        wifiConnectionSheetState.hide()
+                        Toast.makeText(context, "Wifi connected", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
     DetailScreen(
         uiState = uiState,
+        wifiConnectionSheetState = wifiConnectionSheetState,
         onUpdateLedState = viewModel::updateLedState,
         onConnectDevice = viewModel::connect,
-        onConnectToWifi = viewModel::scanWifiNetworks,
+        onScanWifiNetworks = viewModel::scanWifiNetworks,
+        onConnectToWifi = viewModel::onConnectToWifi,
         onDisconnectDevice = viewModel::disconnect,
         onNavigateBack = onNavigateBack
     )
@@ -86,18 +115,16 @@ fun DetailScreen(
 @Composable
 fun DetailScreen(
     uiState: DetailUiState,
+    wifiConnectionSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     onUpdateLedState: (LEDCommand) -> Unit,
     onConnectDevice: () -> Unit,
-    onConnectToWifi: () -> Unit,
+    onScanWifiNetworks: () -> Unit,
+    onConnectToWifi: (ssid: String, bssid: String, password: String) -> Unit,
     onDisconnectDevice: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
-    )
-    var showBottomSheet by remember { mutableStateOf(false) }
     var openPermissionDeniedDialog by remember { mutableStateOf(false) }
     val permissionState = rememberMultiplePermissionsState(
         permissions = permissions,
@@ -154,8 +181,10 @@ fun DetailScreen(
                                 onClick = {
                                     when {
                                         permissionState.allPermissionsGranted -> {
-                                            onConnectToWifi()
-                                            showBottomSheet = true
+                                            onScanWifiNetworks()
+                                            coroutineScope.launch {
+                                                wifiConnectionSheetState.show()
+                                            }
                                         }
 
                                         permissionState.shouldShowRationale -> openPermissionDeniedDialog =
@@ -249,15 +278,16 @@ fun DetailScreen(
             )
         }
 
-        if (showBottomSheet) {
+        if (wifiConnectionSheetState.isVisible) {
             WifiBottomSheet(
                 modifier = Modifier.statusBarsPadding(),
-                sheetState = sheetState,
+                sheetState = wifiConnectionSheetState,
                 wifiScanResult = uiState.wifiScanResult,
+                wifiConnectionState = uiState.wifiConnectionState,
+                onConnectWifi = onConnectToWifi,
                 onDismissRequest = {
                     coroutineScope.launch {
-                        sheetState.hide()
-                        showBottomSheet = false
+                        wifiConnectionSheetState.hide()
                     }
                 }
             )
@@ -265,6 +295,7 @@ fun DetailScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
 private fun DetailScreenPreview() {
@@ -273,7 +304,8 @@ private fun DetailScreenPreview() {
             uiState = DetailUiState(),
             onUpdateLedState = {},
             onConnectDevice = {},
-            onConnectToWifi = {},
+            onScanWifiNetworks = {},
+            onConnectToWifi = { _, _, _ -> },
             onDisconnectDevice = {},
             onNavigateBack = {}
         )

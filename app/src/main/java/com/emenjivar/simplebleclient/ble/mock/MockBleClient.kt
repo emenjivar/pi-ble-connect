@@ -1,11 +1,23 @@
 package com.emenjivar.simplebleclient.ble.mock
 
+import android.util.Log
 import com.emenjivar.simplebleclient.ble.BleNotifications
 import com.emenjivar.simplebleclient.ble.BleClient
 import com.emenjivar.simplebleclient.ble.commands.BleCommand
+import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
+import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
+import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
+import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.getIPCharacteristicUUID
 import com.emenjivar.simplebleclient.ble.commands.getSSIDCharacteristicUUID
+import com.emenjivar.simplebleclient.ble.commands.json.ConnectionStateModel
+import com.emenjivar.simplebleclient.ble.commands.json.JSONChunk
+import com.emenjivar.simplebleclient.ble.commands.json.ReadConnectionState
+import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
+import com.emenjivar.simplebleclient.ble.commands.json.ResetChunkParams
+import com.emenjivar.simplebleclient.ble.commands.json.WifiCredentialsModel
+import com.emenjivar.simplebleclient.ble.commands.json.WriteWifiCredentials
 import com.emenjivar.simplebleclient.ble.commands.ledCharacteristicUUID
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.model.BluetoothDeviceModel
@@ -19,6 +31,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -42,6 +59,74 @@ class MockBleClient(
         _scannedDevices.asStateFlow()
 
     private var ledState = LEDCommand.OFF
+
+    // Mock chunk logic used in gatt_server
+    private var chunkOffset = 0
+    private var chunkSize = 0
+
+    /**
+     * Returns the device the mock is currently connected to.
+     * @throws Exception if there is no active connection
+     */
+    private fun getConnectedPeripheral(): BluetoothDeviceModel {
+        val state = _connectionState.value
+        return if (state is BleConnectionState.Connected) {
+            state.device
+        } else {
+            throw Exception("Not connected")
+        }
+    }
+
+    private fun buildGenericChunk(byteArray: ByteArray): ByteArray {
+        check(chunkSize > 0) { "Chunk size not set, write reset before reading" }
+
+        val end = minOf(chunkOffset + chunkSize, byteArray.size)
+        val content = byteArray.copyOfRange(chunkOffset, end)
+        val header = ByteBuffer
+            .allocate(4)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .putShort(chunkOffset.toShort())
+            .putShort(byteArray.size.toShort())
+            .array()
+
+        chunkOffset += content.size
+        val chunkByteArray = header + content
+        Log.wtf("MockBleClient", "byteArray: ${chunkByteArray.contentToString()}")
+        return chunkByteArray
+    }
+
+    /**
+     * Returns a chunk of the network list available for the connected device
+     */
+    private fun getNetworkListChunk(): ByteArray {
+        // Let's return the chunks based on the object
+        val peripheral = mockBleDataSource.getDeviceDataByMacAddress(
+            macAddress = getConnectedPeripheral().macAddress
+        ) ?: throw Exception("No peripheral data available")
+
+        val networkListBytes = Json.encodeToString(peripheral.networks).toByteArray(Charsets.UTF_8)
+        return buildGenericChunk(byteArray = networkListBytes)
+    }
+
+    private var connectionStateIndex = 0 // TODO: this should reset somewhere
+    private var connectionStateBytes = ByteArray(0)
+
+    private fun getConnectionStateChunk(): ByteArray {
+        if (chunkOffset == 0) {
+            val peripheral = mockBleDataSource.getDeviceDataByMacAddress(
+                macAddress = getConnectedPeripheral().macAddress
+            ) ?: throw Exception("No peripheral data available")
+
+            val wifiCredentials = lastWifiCredentialReadData ?: throw Exception("Wifi credentials not set")
+            val connectionStates = peripheral.connectionStates[wifiCredentials.bssid] ?: throw Exception("No wifi states for ${wifiCredentials.ssid}")
+            val currentConnectionState = connectionStates[connectionStateIndex.coerceAtMost(connectionStates.lastIndex)]
+            Log.wtf("MockBleClient", "current connection state: $currentConnectionState")
+            connectionStateBytes = Json.encodeToString(currentConnectionState).toByteArray(Charsets.UTF_8)
+            connectionStateIndex++
+        }
+
+        return buildGenericChunk(connectionStateBytes)
+    }
 
     override fun startScan() {
         scope.launch {
@@ -94,24 +179,65 @@ class MockBleClient(
     }
 
     override suspend fun getMTU(): Int {
-        TODO("Not yet implemented")
+        return mockBleDataSource.getDeviceDataByMacAddress(
+            macAddress = getConnectedPeripheral().macAddress
+        )?.mtuSize ?: throw Exception("No MTU size")
     }
 
     override suspend fun getUsableBytes(): Int {
         TODO("Not yet implemented")
     }
 
+    private var lastWifiCredentialReadData: WifiCredentialsModel? = null
+    private val credentialsBuffer = mutableListOf<Byte>()
+
     override suspend fun <T> write(
         command: BleCommand.Write<T>,
         value: T
     ) {
-        TODO("Not yet implemented")
+        when {
+            command is BleCommand.ResetJSONOffset && value is ResetChunkParams -> {
+                chunkOffset = value.offset
+                chunkSize = value.chunkSize
+            }
+            command is WriteWifiCredentials && value is JSONChunk -> {
+                connectionStateIndex = 0 // Resets the index of the connection state list
+                lastWifiCredentialReadData = null // Reset the previous credential
+
+                if (value.currentOffset == 0) credentialsBuffer.clear()
+
+                credentialsBuffer.addAll(value.content)
+
+                if (value.currentOffset + value.content.size == value.totalSize) {
+                    val json = String(credentialsBuffer.toByteArray(), Charsets.UTF_8)
+                    lastWifiCredentialReadData = Json.decodeFromString(json)
+                }
+            }
+        }
     }
 
     override suspend fun <T> read(command: BleCommand.Read<T>): T {
-        TODO("Not yet implemented")
+        val bytes = when(command) {
+            ReadNetworkList -> {
+                delay(200.milliseconds) // Artificial delay
+                getNetworkListChunk()
+            }
+
+            ReadConnectionState -> {
+                delay(500.milliseconds)
+                getConnectionStateChunk()
+            }
+            else -> {
+                mockBleDataSource.readMockValue(
+                    macAddress = getConnectedPeripheral().macAddress,
+                    command = command
+                ) ?: throw Exception("No mock value for $command")
+            }
+        }
+        return command.decode(bytes)
     }
 
+    @Deprecated("readCharacteristic is not used anymore")
     private fun fakeValueFor(characteristic: UUID): ByteArray? {
         val connectedDevice = connectionState.value as? BleConnectionState.Connected ?: return null
         val device = mockBleDataSource.getDeviceDataByMacAddress(
