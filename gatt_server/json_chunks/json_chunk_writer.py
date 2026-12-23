@@ -37,5 +37,5 @@ class JsonChunkWriter:
             # returns the JSON string once the value is ensembled
             return self.payload.decode("utf-8")
         else:
-            # Before assembling the json, we just return None
+            # Before assembling the json_chunks, we just return None
             return None

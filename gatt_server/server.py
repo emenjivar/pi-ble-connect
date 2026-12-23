@@ -6,7 +6,7 @@ import logging
 import struct
 import subprocess
 from UUIDS import *
-from wifi_onboarding import write_wifi_list_json_chunk_reset, read_wifi_list_json_chunk, write_wifi_credentials, write_connection_state_offset_reset, read_connection_state
+from wifi_onboarding.service import write_wifi_list_json_chunk_reset, read_wifi_list_json_chunk, write_wifi_credentials, write_connection_state_offset_reset, read_connection_state
 
 logger = colorlog.getLogger("gatt_server")
 handler = colorlog.StreamHandler()
