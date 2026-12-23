@@ -8,7 +8,6 @@ import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
 import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
-import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.getIPCharacteristicUUID
 import com.emenjivar.simplebleclient.ble.commands.getSSIDCharacteristicUUID
 import com.emenjivar.simplebleclient.ble.commands.json.ConnectionStateModel

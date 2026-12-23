@@ -29,8 +29,10 @@ if [[ -n "${PI_PASSWORD:-}" ]]; then
     export SSH_ASKPASS_REQUIRE=force
 fi
 
-# Trailing slash on the source = copy the folder's contents, not the folder itself
-rsync -av \
+# Trailing slash on the source = copy the folder's contents, not the folder itself.
+# --delete removes files on the Pi that no longer exist locally (stale modules).
+# Excluded paths (__pycache__) are left alone on the Pi.
+rsync -av --delete \
     --exclude '__pycache__' \
     "$REPO_ROOT/gatt_server/" \
     "$PI_HOST:~/Desktop/gatt_server/"

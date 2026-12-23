@@ -9,7 +9,6 @@ import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
 import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
-import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
@@ -75,9 +74,6 @@ class DetailViewModel @AssistedInject constructor(
                 }
 
                 updateNetworkData()
-
-                val originalTestValue = bleClient.read(ReadTest)
-                Log.wtf("DetailViewModel", "original: $originalTestValue")
             }
         }.launchIn(viewModelScope)
     }
