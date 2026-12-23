@@ -5,7 +5,6 @@ import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
 import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
-import com.emenjivar.simplebleclient.ble.commands.ReadTest
 import com.emenjivar.simplebleclient.ble.commands.json.ConnectionStateModel
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 
@@ -108,7 +107,6 @@ class MockBleDataSource {
             GetIPAddress -> peripheralData.ip.toByteArray()
             GetSSID -> peripheralData.ssid.toByteArray()
             ReadLedStatus -> byteArrayOf(LEDCommand.OFF.bytes)
-            ReadTest -> "test?".toByteArray()
             else -> null
         }
     }
