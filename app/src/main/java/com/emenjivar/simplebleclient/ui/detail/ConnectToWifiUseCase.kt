@@ -11,9 +11,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 
-class ConnectToWifiUseCase(
+@Singleton
+class ConnectToWifiUseCase @Inject constructor(
     private val chunkJsonWriter: ChunkJsonWriter,
     private val chunkJsonReader: ChunkJsonReader,
 ) {
