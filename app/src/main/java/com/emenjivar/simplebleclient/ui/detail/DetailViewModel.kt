@@ -5,8 +5,6 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emenjivar.simplebleclient.ble.BleClient
-import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
-import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
 import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
@@ -39,6 +37,7 @@ class DetailViewModel @AssistedInject constructor(
     private val chunkJsonWriter: ChunkJsonWriter,
     private val chunkJsonReader: ChunkJsonReader,
     private val connectToWifiUseCase: ConnectToWifiUseCase,
+    private val getNetworkStateUseCase: GetNetworkStateUseCase,
     @Assisted private val route: DetailRoute,
 ) : ViewModel() {
 
@@ -79,13 +78,11 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     private suspend fun updateNetworkData() {
-        val ipAddress = bleClient.read(GetIPAddress)
-        val ssid = bleClient.read(GetSSID)
-
+        val networkState = getNetworkStateUseCase.execute()
         _uiState.update {
             it.copy(
-                ipAddress = ipAddress,
-                ssid = ssid,
+                ipAddress = networkState.ip,
+                ssid = networkState.ssid,
             )
         }
     }
@@ -165,8 +162,3 @@ class DetailViewModel @AssistedInject constructor(
         fun create(route: DetailRoute): DetailViewModel
     }
 }
-
-data class DebugLog(
-    val message: String,
-    val timestamp: Long = System.currentTimeMillis()
-)
