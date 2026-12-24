@@ -1,9 +1,15 @@
+import uuid
+
 from bluezero import adapter, peripheral
 from gpiozero import LED
 import colorlog
 import logging
-import subprocess
 from UUIDS import *
+from network_status.service import (
+    NETWORK_STATUS_CHARACTERISTIC,
+    NETWORK_STATUS_SERVICE,
+    network_status_json_chunk, network_status_json_chunk_reset,
+)
 from wifi_onboarding.service import write_wifi_list_json_chunk_reset, read_wifi_list_json_chunk, write_wifi_credentials, write_connection_state_offset_reset, read_connection_state
 
 logger = colorlog.getLogger("gatt_server")
@@ -28,26 +34,6 @@ char_obj = None  # Direct reference to the characteristic
 def read_value():
     logger.debug(f"Characteristic was read: {LED_STATE}")
     return LED_STATE
-
-def get_ip_address():
-    try:
-        result = subprocess.check_output(['ip', 'addr', 'show', 'wlan0'])
-        for line in result.decode().splitlines():
-            if 'inet ' in line:
-                ip = line.strip().split()[1].split('/')[0]
-                return list(ip.encode('utf8'))
-    except Exception:
-        pass
-    return list('0.0.0.0'.encode('utf8'))
-
-def get_ssid():
-    try:
-        result = subprocess.check_output(['iwgetid', '-r'])
-        ssid = result.decode().strip()
-        return list(ssid.encode('utf8'))
-    except Exception:
-        pass
-    return list('N/A'.encode('utf8'))
 
 def notify_callback(notifying, characteristic):
     if notifying:
@@ -105,30 +91,6 @@ def main():
         notify_callback = notify_callback
     )
 
-    app.add_characteristic(
-        srv_id = 1,
-        chr_id = 2,
-        uuid = GET_IP_UUID,
-        value = get_ip_address(),
-        notifying = False,
-        flags = ['read'],
-        read_callback = get_ip_address,
-        write_callback = None,
-        notify_callback = None
-    )
-
-    app.add_characteristic(
-        srv_id = 1,
-        chr_id = 3,
-        uuid = GET_SSID_UUID,
-        value = get_ssid(),
-        notifying = False,
-        flags = ['read'],
-        read_callback = get_ssid,
-        write_callback = None,
-        notify_callback = None
-    )
-
     app.add_service(
         srv_id = 2,
         uuid = JSON_CHUNK_SERVICE_UUID,
@@ -167,6 +129,23 @@ def main():
         write_callback = write_connection_state_offset_reset
     )
 
+    app.add_service(
+        srv_id = 3,
+        uuid = NETWORK_STATUS_CHARACTERISTIC,
+        primary = True
+    )
+
+    app.add_characteristic(
+        srv_id = 3,
+        chr_id = 6,
+        uuid = NETWORK_STATUS_SERVICE,
+        value = [],
+        notifying = False,
+        flags = ['read', 'write'],
+        read_callback = network_status_json_chunk,
+        write_callback = network_status_json_chunk_reset
+    )
+
     char_obj = app.characteristics[0]
 
     # bluezero puts every `primary=True` service's UUID into the advertisement's
@@ -177,6 +156,7 @@ def main():
     # BleScanner.kt), so it's safe to keep it a real primary GATT service while
     # excluding it from the advertised UUID list.
     app.primary_services.remove(JSON_CHUNK_SERVICE_UUID)
+    app.primary_services.remove(NETWORK_STATUS_CHARACTERISTIC)
 
     logger.info("GATT server starting")
     logger.info(f"Local name: Charlie gatt server")
