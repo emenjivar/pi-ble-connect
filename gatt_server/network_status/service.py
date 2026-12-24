@@ -1,8 +1,8 @@
 from json_chunks.json_chunk_reader import JsonChunkReader
 from network_status.system_calls import get_ip_address, get_ssid
 
-NETWORK_STATUS_CHARACTERISTIC = '290edf15-b540-4e83-83cf-ba647bf4df40'
-NETWORK_STATUS_SERVICE = '290edf15-b540-4e83-83cf-ba647bf4df41'
+NETWORK_STATUS_SERVICE = '290edf15-b540-4e83-83cf-ba647bf4df40'
+NETWORK_STATUS_CHARACTERISTIC = '290edf15-b540-4e83-83cf-ba647bf4df41'
 
 def get_network_status():
     return {

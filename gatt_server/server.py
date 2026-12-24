@@ -131,14 +131,14 @@ def main():
 
     app.add_service(
         srv_id = 3,
-        uuid = NETWORK_STATUS_CHARACTERISTIC,
+        uuid = NETWORK_STATUS_SERVICE,
         primary = True
     )
 
     app.add_characteristic(
         srv_id = 3,
         chr_id = 6,
-        uuid = NETWORK_STATUS_SERVICE,
+        uuid = NETWORK_STATUS_CHARACTERISTIC,
         value = [],
         notifying = False,
         flags = ['read', 'write'],
@@ -156,7 +156,7 @@ def main():
     # BleScanner.kt), so it's safe to keep it a real primary GATT service while
     # excluding it from the advertised UUID list.
     app.primary_services.remove(JSON_CHUNK_SERVICE_UUID)
-    app.primary_services.remove(NETWORK_STATUS_CHARACTERISTIC)
+    app.primary_services.remove(NETWORK_STATUS_SERVICE)
 
     logger.info("GATT server starting")
     logger.info(f"Local name: Charlie gatt server")
