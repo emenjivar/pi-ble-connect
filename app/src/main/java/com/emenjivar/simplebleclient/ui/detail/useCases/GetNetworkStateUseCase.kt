@@ -1,4 +1,4 @@
-package com.emenjivar.simplebleclient.ui.detail
+package com.emenjivar.simplebleclient.ui.detail.useCases
 
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkStateModel
 import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkState

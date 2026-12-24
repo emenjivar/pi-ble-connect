@@ -16,6 +16,8 @@ import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.model.BluetoothDeviceModel
 import com.emenjivar.simplebleclient.ui.StateResult
+import com.emenjivar.simplebleclient.ui.detail.useCases.ConnectToWifiUseCase
+import com.emenjivar.simplebleclient.ui.detail.useCases.GetNetworkStateUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
