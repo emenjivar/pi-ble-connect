@@ -8,16 +8,12 @@ import com.emenjivar.simplebleclient.ble.BleClient
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
 import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
-import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
-import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
-import com.emenjivar.simplebleclient.ble.commands.json.ResetNetworkListOffset
 import com.emenjivar.simplebleclient.ble.commands.json.WifiCredentialsModel
-import com.emenjivar.simplebleclient.ble.json.ChunkJsonReader
-import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
 import com.emenjivar.simplebleclient.ble.model.BluetoothDeviceModel
 import com.emenjivar.simplebleclient.ui.StateResult
 import com.emenjivar.simplebleclient.ui.detail.useCases.ConnectToWifiUseCase
+import com.emenjivar.simplebleclient.ui.detail.useCases.GetNetworkListUseCase
 import com.emenjivar.simplebleclient.ui.detail.useCases.GetNetworkStateUseCase
 import com.emenjivar.simplebleclient.useCases.execute
 import dagger.assisted.Assisted
@@ -38,8 +34,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
     private val bleClient: BleClient,
-    private val chunkJsonWriter: ChunkJsonWriter,
-    private val chunkJsonReader: ChunkJsonReader,
+    private val getNetworkListUseCase: GetNetworkListUseCase,
     private val connectToWifiUseCase: ConnectToWifiUseCase,
     private val getNetworkStateUseCase: GetNetworkStateUseCase,
     @Assisted private val route: DetailRoute,
@@ -106,10 +101,8 @@ class DetailViewModel @AssistedInject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(wifiScanResult = StateResult.Loading) }
             runCatching {
-                val networkList = chunkJsonReader.read<List<NetworkModel>>(
-                    readCommand = ReadNetworkList,
-                    resetCommand = ResetNetworkListOffset
-                ).sortedByDescending { it.signal }
+                val networkList = getNetworkListUseCase.execute()
+                    .sortedByDescending { it.signal }
 
                 Log.wtf("DetailViewModel", "network list: $networkList")
                 _uiState.update { it.copy(wifiScanResult = StateResult.Success(networkList)) }
