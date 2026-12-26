@@ -1,8 +1,6 @@
 package com.emenjivar.simplebleclient.ble.mock
 
 import com.emenjivar.simplebleclient.ble.commands.BleCommand
-import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
-import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
 import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
 import com.emenjivar.simplebleclient.ble.commands.json.ConnectionStateModel
@@ -104,8 +102,6 @@ class MockBleDataSource {
         val peripheralData = mockPeripheralData[macAddress.lowercase()] ?: throw Exception("No mock value for $macAddress")
 
         return when (command) {
-            GetIPAddress -> peripheralData.ip.toByteArray()
-            GetSSID -> peripheralData.ssid.toByteArray()
             ReadLedStatus -> byteArrayOf(LEDCommand.OFF.bytes)
             else -> null
         }

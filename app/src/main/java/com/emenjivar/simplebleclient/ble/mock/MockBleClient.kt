@@ -4,13 +4,7 @@ import android.util.Log
 import com.emenjivar.simplebleclient.ble.BleNotifications
 import com.emenjivar.simplebleclient.ble.BleClient
 import com.emenjivar.simplebleclient.ble.commands.BleCommand
-import com.emenjivar.simplebleclient.ble.commands.GetIPAddress
-import com.emenjivar.simplebleclient.ble.commands.GetSSID
 import com.emenjivar.simplebleclient.ble.commands.LEDCommand
-import com.emenjivar.simplebleclient.ble.commands.ReadLedStatus
-import com.emenjivar.simplebleclient.ble.commands.getIPCharacteristicUUID
-import com.emenjivar.simplebleclient.ble.commands.getSSIDCharacteristicUUID
-import com.emenjivar.simplebleclient.ble.commands.json.ConnectionStateModel
 import com.emenjivar.simplebleclient.ble.commands.json.JSONChunk
 import com.emenjivar.simplebleclient.ble.commands.json.ReadConnectionState
 import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
@@ -30,7 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.nio.ByteBuffer
@@ -244,8 +237,6 @@ class MockBleClient(
         ) ?: return null
 
         return when (characteristic) {
-            getIPCharacteristicUUID -> device.ip.toByteArray()
-            getSSIDCharacteristicUUID -> device.ssid.toByteArray()
             ledCharacteristicUUID -> byteArrayOf(ledState.bytes)
             else -> null
         }

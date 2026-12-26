@@ -8,16 +8,17 @@ import java.util.UUID
 
 val primaryServiceUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df20")
 val jsonServiceUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df30")
+val networkStateServiceUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df40")
 
 val ledCharacteristicUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df21")
-val getIPCharacteristicUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df22")
-val getSSIDCharacteristicUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df23")
 
 // JSON-related characteristics
 val verifyIntegrityUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df33")
 val readNetworkListUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df35")
 val writeWifiCredentialsUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df36")
 val readNetworkStateUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df37")
+
+val networkStateUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df41")
 
 // Used for listening notification changes
 val clientCharacteristicConfigUUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
