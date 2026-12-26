@@ -7,6 +7,7 @@ import com.emenjivar.simplebleclient.ble.commands.json.WifiCredentialsModel
 import com.emenjivar.simplebleclient.ble.commands.json.WriteWifiCredentials
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonReader
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
+import com.emenjivar.simplebleclient.useCases.FlowUseCase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -19,18 +20,12 @@ import kotlin.time.Duration.Companion.seconds
 class ConnectToWifiUseCase @Inject constructor(
     private val chunkJsonWriter: ChunkJsonWriter,
     private val chunkJsonReader: ChunkJsonReader,
-) {
-    fun execute(ssid: String, bssid: String, password: String): Flow<State> = flow {
+) : FlowUseCase<WifiCredentialsModel, ConnectToWifiUseCase.State> {
+    override fun execute(params: WifiCredentialsModel): Flow<State> = flow {
         emit(State.Connecting)
 
-        val credentials = WifiCredentialsModel(
-            ssid = ssid,
-            bssid = bssid,
-            password = password
-        )
-
         runCatching {
-            chunkJsonWriter.write(WriteWifiCredentials, credentials)
+            chunkJsonWriter.write(WriteWifiCredentials, params)
         }.onFailure {
             emit(State.Error("Failed to sent wifi credentials"))
             return@flow
@@ -53,13 +48,13 @@ class ConnectToWifiUseCase @Inject constructor(
                         emit(State.Connecting)
                     }
 
-                    ssid == connectionState.ssid && connectionState.state == "connected" -> {
+                    params.ssid == connectionState.ssid && connectionState.state == "connected" -> {
                         // Connection already established, we can stop the listener
                         emit(State.Connected)
                         return@withTimeoutOrNull
                     }
 
-                    ssid != connectionState.ssid && connectionState.state == "connected" -> {
+                    params.ssid != connectionState.ssid && connectionState.state == "connected" -> {
                         // Connected to a different network, maybe the initial process failed
                         emit(
                             State.Error(

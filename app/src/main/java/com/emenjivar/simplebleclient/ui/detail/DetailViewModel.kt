@@ -11,6 +11,7 @@ import com.emenjivar.simplebleclient.ble.commands.WriteLedStatus
 import com.emenjivar.simplebleclient.ble.commands.json.NetworkModel
 import com.emenjivar.simplebleclient.ble.commands.json.ReadNetworkList
 import com.emenjivar.simplebleclient.ble.commands.json.ResetNetworkListOffset
+import com.emenjivar.simplebleclient.ble.commands.json.WifiCredentialsModel
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonReader
 import com.emenjivar.simplebleclient.ble.json.ChunkJsonWriter
 import com.emenjivar.simplebleclient.ble.model.BleConnectionState
@@ -18,6 +19,7 @@ import com.emenjivar.simplebleclient.ble.model.BluetoothDeviceModel
 import com.emenjivar.simplebleclient.ui.StateResult
 import com.emenjivar.simplebleclient.ui.detail.useCases.ConnectToWifiUseCase
 import com.emenjivar.simplebleclient.ui.detail.useCases.GetNetworkStateUseCase
+import com.emenjivar.simplebleclient.useCases.execute
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -123,9 +125,11 @@ class DetailViewModel @AssistedInject constructor(
     fun onConnectToWifi(ssid: String, bssid: String, password: String) {
         connectToWifiJob?.cancel()
         connectToWifiJob = connectToWifiUseCase.execute(
-            ssid = ssid,
-            bssid = bssid,
-            password = password
+            WifiCredentialsModel(
+                ssid = ssid,
+                bssid = bssid,
+                password = password
+            )
         ).onEach { state ->
             when (state) {
                 ConnectToWifiUseCase.State.Connecting -> {
