@@ -8,11 +8,9 @@ import java.util.UUID
 
 val primaryServiceUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df20")
 val jsonServiceUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df30")
-val networkStateServiceUUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df40")
+val networkStateServiceUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df40")
 
 val ledCharacteristicUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df21")
-//val getIPCharacteristicUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df22")
-//val getSSIDCharacteristicUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df23")
 
 // JSON-related characteristics
 val verifyIntegrityUUID: UUID = UUID.fromString("290edf15-b540-4e83-83cf-ba647bf4df33")
