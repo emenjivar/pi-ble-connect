@@ -7,7 +7,7 @@ An Android application paired with a Python GATT server for connecting a Raspber
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
 
-<video src=".github/videos/demo.mp4" controls></video>
+<img src=".github/videos/demo.gif" alt="App demo: connecting a Raspberry Pi to Wi-Fi over BLE" width="300">
 
 ## Features
 - **Discover** nearby Raspberry Pis running the GATT server
