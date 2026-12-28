@@ -3,7 +3,7 @@ import subprocess
 
 def get_networks():
     try:
-        result = subprocess.check_output(['nmcli', '-t', '-f', 'SSID,BSSID,SIGNAL,SECURITY,CHAN', 'dev', 'wifi', 'list', '--rescan', 'yes'])
+        result = subprocess.check_output(['nmcli', '-t', '-f', 'ACTIVE,SSID,BSSID,SIGNAL,SECURITY,CHAN', 'dev', 'wifi', 'list', '--rescan', 'yes'])
     except (subprocess.CalledProcessError, FileNotFoundError):
         # nmcli failed or isn't installed
         return []
@@ -12,8 +12,9 @@ def get_networks():
 
     networks = []
     for line in text.splitlines():
-        ssid, bssid, signal, security, band = re.split(r'(?<!\\):', line)
+        active, ssid, bssid, signal, security, band = re.split(r'(?<!\\):', line)
         networks.append({
+            "active": active == "yes",
             "ssid": ssid.replace("\\:", ":"),
             "bssid": bssid.replace("\\:", ":"),
             "signal": int(signal),
