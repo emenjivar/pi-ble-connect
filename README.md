@@ -7,7 +7,7 @@ An Android application paired with a Python GATT server for connecting a Raspber
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
 
-<video src="https://github.com/user-attachments/assets/f0a714da-4d5c-4af6-b9b5-a2651bfe333c"></video>
+<video src=".github/videos/demo.mp4" controls></video>
 
 ## Features
 - **Discover** nearby Raspberry Pis running the GATT server
