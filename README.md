@@ -1,89 +1,67 @@
-# Raspberry Pi BLE Wifi Connect
+# PI BLE connect
 
 An Android application paired with a Python GATT server for connecting a Raspberry Pi over BLE. The app connects to the Pi to read its current network information and configure Wi-Fi credentials, making it possible to set up headless devices without a monitor or keyboard.
 
-## Demo (in progress)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
+![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
 
 <video src="https://github.com/user-attachments/assets/f0a714da-4d5c-4af6-b9b5-a2651bfe333c"></video>
 
-## Work in progress
+## Features
+- **Discover** nearby Raspberry Pis running the GATT server
+- **Check** the Pi's current IP and Wi-Fi network
+- **List** the Wi-Fi networks visible to the Pi, not to the phone
+- **Connect** the Pi to a network
 
-**Device management**
-- Reboot or shutdown the Pi remotely
-- Read CPU temperature and memory usage
-- Read the Pi model and OS version
+## Documentation
 
-**Network**
-- Forget a saved Wi-Fi network
-- Switch between saved networks
+| Documents | Content |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURe.md) | Android app architecture and patterns |
+| [PROTOCOL.md](PROTOCOL.md) | Chunked JSON protocol |
 
-## Architecture
+## Tech stack
 
-```mermaid
-graph LR
-android[Android Client]
-raspberry[Raspberry Pi]
-wifi[Wi-Fi Network]
+| Part | Technologies |
+| --- | --- |
+| Android client | Kotlin, Jetpack compose, Coroutines and flows, Hilt, Nav3, serialization |
+| GATT server | Python, bluezero |
+| Testing and CI | JUInit, Mockito, Github actions |
 
-android -- BLE --> raspberry
-raspberry -- joins --> wifi
-```
+## Getting started
 
-## Raspberry Pi
+## Requirement
+- A Raspberry Pi with Bluetooth and Wi-Fi
+- An android device with BLE, running android 8.0 or later
 
-The GATT server is written in Python using `bluezero` and exposes three characteristics: the current IP address, the connected Wi-Fi network name, and a writable characteristic for sending Wi-Fi credentials.
-
-### Prerequisites
-
+### 1. Set up the Pi
+On the Pi, install the dependencies:
 ```bash
-sudo apt install libcairo2-dev -y
-sudo apt install libgirepository1.0-dev -y
-sudo apt install libdbus-1-dev -y
-```
-
-### Setup virtual environment
-
-```bash
+sudo apt install -y libcairo2-dev libgirepository1.0-dev libdbus-1-dev python3-gpiozero
 python3 -m venv ~/venv_bluetooth --system-site-packages
-source ~/venv_bluetooth/bin/activate
-pip install bluezero colorlog
+~/venv_bluetooth/bin/pip install bluezero colorlog
 ```
 
-### Running the server
-
-Using the venv's Python directly (no need to `activate`/`deactivate`):
-
+On your computer, clone the repository and copy the server to the Pi:
 ```bash
-~/venv_bluetooth/bin/python3 ~/Desktop/gatt_server/server.py
+git clone https://github.com/emenjivar/pi-ble-connect.git
+cd pi-ble-connect
+./scripts/sync_pi.sh pi@raspberrypi.local
 ```
 
-### Checking the server is running
+The script replaces the content of `~/Desktop/gatt_server` on the Pi. copy `scripts/pi.env.example` to `scripts/pi.env` and fill it
 
-If the server runs as a systemd service:
-
+Start the server on the Pi:
 ```bash
-sudo systemctl status gatt_server.service
+sudo ~/venv_bluetooth/bin/python3 ~/Desktop/gatt_server/server.py
 ```
 
-Look for `active (running)`. To see its output, run `journalctl -u gatt_server.service -f`.
+<details>
+<summary>Start the server on the boot</summary>
 
-If you started it manually, run:
-
-```bash
-pgrep -af server.py
-```
-
-It prints the process if the server is running.
-
-### Auto-start on boot (systemd)
-
-Create a service file:
-
-```bash
-sudo vim /etc/systemd/system/gatt_server.service
-```
-
-Paste the following, replacing `<user>` and `<path>` with your username and script directory:
+Create `/etc/systemd/system/gatt_server.service`, replacing `<user>` with your username:
 
 ```ini
 [Unit]
@@ -93,44 +71,47 @@ After=network.target bluetooth.target
 [Service]
 Type=simple
 User=<user>
-WorkingDirectory=<path>
-ExecStart=/home/<user>/venv_bluetooth/bin/python3 <path>/gatt_server.py
+WorkingDirectory=/home/<user>/Desktop/gatt_server
+ExecStart=/home/<user>/venv_bluetooth/bin/python3 server.py
 Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
 ```
 
+The user must be allowed to manage NetworkManager connections.
+
 Enable and start the service:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable gatt_server.service
-sudo systemctl start gatt_server.service
+sudo systemctl enable --now gatt_server.service
 ```
 
-Verify it is running:
+Check its status and follow the logs:
 
 ```bash
 sudo systemctl status gatt_server.service
+journalctl -u gatt_server.service -f
 ```
+</details>
 
-## Android
+### 2. Run the Android app
+Run the android app using the flavor `raspberry`
 
-The app follows unidirectional data flow. The screen dispatches user actions to the ViewModel, which delegates BLE writes to a custom Bluetooth manager. Incoming notifications are resolved against known UUIDs and propagated back up to the UI as state updates.
+The app has two build flavors:
 
-```mermaid
-sequenceDiagram
-    participant screen as Screen
-    participant vm as ViewModel
-    participant bleManager as CustomBluetoothManager
-    participant bleNotif as BleNotification
+| Flavor | Purpose |
+| --- | --- |
+| `raspberry` (default) | Talks to the real Pi over BLE |
+| `mock` | Uses simulated devices, for development without hardware |
 
-    screen ->> vm: User action
-    vm ->> bleManager: Send command
-    bleManager ->> bleManager: Write to GATT
-    bleManager ->> bleNotif: Emit notification
-    bleNotif ->> bleNotif: Resolve command from UUIDs
-    bleNotif ->> vm: Emit change
-    vm ->> screen: Emit change
-```
+## GATT reference
+All UUIDs share the prefix `290edf15-b540-4e83-83cf-ba647bf4`. The table shows the last four digits
+
+| Service | Characteristic | Operation | Purpose |
+| --- | --- | --- | --- |
+| `df20` | `df35` | read, write | List of Wi-Fi networks |
+| `df30` | `df36` | write | Wi-Fi credentials |
+| `df30` | `df37` | read, write | Progress of the connection attempt |
+| `df40` | `df41` | read, write | Network info |
