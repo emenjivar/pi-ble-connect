@@ -24,7 +24,8 @@ data class NetworkModel(
     val bssid: String,
     val signal: Int,
     val security: String,
-    val channel: Int
+    val channel: Int,
+    val active: Boolean = false
 ) {
     val band = when (channel) {
         in 1..14 -> "2.4GHz"
