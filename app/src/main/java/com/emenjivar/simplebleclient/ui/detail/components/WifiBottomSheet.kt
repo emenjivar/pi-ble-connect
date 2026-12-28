@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -405,13 +406,14 @@ private fun WifiNetworkItem(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)?
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surface,
+            disabledContainerColor = MaterialTheme.colorScheme.surface,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface
         ),
         modifier = modifier,
-        interactionSource = if (onClick != null) interactionSource else null,
+        enabled = onClick != null, // Remove the ripple on the non-clickable items
         onClick = onClick ?: {}
     ) {
         Row(
@@ -446,7 +448,10 @@ private fun WifiNetworkItem(
             }
 
             IconButton(
-                interactionSource = if (onClick != null) interactionSource else null,
+                enabled = onClick != null, // Remove the ripple on the non-clickable items
+                colors = IconButtonDefaults.iconButtonColors(
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 onClick = onClick ?: {}
             ) {
                 Icon(
