@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -173,6 +175,7 @@ private fun SelectWifiLayout(
     onNetworkClick: (NetworkModel) -> Unit,
     onCloseClick: () -> Unit
 ) {
+
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
@@ -201,16 +204,6 @@ private fun SelectWifiLayout(
             }
         )
 
-        Text(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            text = if (wifiScanResult is StateResult.Success) {
-                "Choose a network for your device"
-            } else {
-                "Scanning wifi networks..."
-            },
-            style = MaterialTheme.typography.bodyMedium
-        )
-
         Spacer(modifier = Modifier.height(20.dp))
 
         LazyColumn(
@@ -233,15 +226,42 @@ private fun SelectWifiLayout(
                 }
 
                 is StateResult.Success -> {
-                    itemsIndexed(wifiScanResult.data) { index, wifiNetwork ->
-                        WifiNetworkItem(
-                            modifier = Modifier
-                                .padding(bottom = 8.dp),
-                            wifiNetwork = wifiNetwork,
-                            onClick = {
-                                onNetworkClick(wifiNetwork)
-                            }
-                        )
+                    val (current, others) = wifiScanResult.data.partition { it.active }
+
+                    if (current.isNotEmpty()) {
+                        item {
+                            Text(
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                text = "Current network",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+
+                            WifiNetworkItem(
+                                wifiNetwork = current.first(),
+                                onClick = null
+                            )
+                        }
+                    }
+
+                    if (others.isNotEmpty()) {
+                        item {
+                            Text(
+                                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                                text = "Other networks",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+
+                        items(others) { wifiNetwork ->
+                            WifiNetworkItem(
+                                modifier = Modifier
+                                    .padding(bottom = 8.dp),
+                                wifiNetwork = wifiNetwork,
+                                onClick = {
+                                    onNetworkClick(wifiNetwork)
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -384,14 +404,17 @@ private fun EnterWifiPasswordLayout(
 private fun WifiNetworkItem(
     wifiNetwork: NetworkModel,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClick: (() -> Unit)?
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surface,
+            disabledContainerColor = MaterialTheme.colorScheme.surface,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface
         ),
         modifier = modifier,
-        onClick = onClick
+        enabled = onClick != null, // Remove the ripple on the non-clickable items
+        onClick = onClick ?: {}
     ) {
         Row(
             modifier = Modifier.padding(start = 8.dp),
@@ -424,10 +447,21 @@ private fun WifiNetworkItem(
                 )
             }
 
-
-            IconButton(onClick = onClick) {
+            IconButton(
+                enabled = onClick != null, // Remove the ripple on the non-clickable items
+                colors = IconButtonDefaults.iconButtonColors(
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                onClick = onClick ?: {}
+            ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_arrow_right),
+                    painter = painterResource(
+                        id = if(wifiNetwork.active) {
+                            R.drawable.ic_check
+                        } else {
+                            R.drawable.ic_arrow_right
+                        }
+                    ),
                     contentDescription = null
                 )
             }
@@ -490,7 +524,13 @@ private fun WifiBottomSheetPreview() {
             wifiScanResult = StateResult.Success(
                 data = listOf(
                     NetworkModel(
-                        ssid = "Charlie network", bssid="aa:bb:cc:dd:ee", signal = 100, security = "WPA2", channel = 10),
+                        ssid = "Charlie network",
+                        bssid="aa:bb:cc:dd:ee",
+                        signal = 100,
+                        security = "WPA2",
+                        channel = 10,
+                        active = true
+                    ),
                     NetworkModel(ssid = "Office wifi", bssid="aa:bb:cc:dd:ee", signal = 80, security = "WPA2", channel = 10),
                     NetworkModel(ssid = "Second floor", bssid="aa:bb:cc:dd:ee", signal = 60, security = "WPA2", channel = 10),
                     NetworkModel(ssid = "Coffee shop free", bssid="aa:bb:cc:dd:ee", signal = 40, security = "WPA1", channel = 10),
